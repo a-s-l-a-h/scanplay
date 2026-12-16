@@ -202,6 +202,11 @@ title="MY GAME"
 
 ---
 
+> **Verification & Upstream Notice:**  
+> License summaries and version numbers listed below reflect the packages referenced at the time of writing. Because upstream maintainers may update versions, copyright notices, or licensing terms over time, **please visit each project's official repository or website linked below to review the full license text and confirm whether anything has changed** (especially if you bump dependency versions in `makerPage/` or `scanplayAndroidApp/gradle/libs.versions.toml`).
+
+
+
 ### Verification Notes (Third-Party Licenses & Repositories)
 All third-party licenses and upstream links in `THIRD_PARTY_LICENSES.md` were verified against their official repositories/metadata:
 - **crisp-game-lib** (`abagames/crisp-game-lib`): MIT License.
