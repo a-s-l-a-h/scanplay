@@ -991,8 +991,32 @@ $('#bgMode').onchange = () => { $('#bgAlpha').value = $('#bgMode').value === 'do
 $('#bgAlpha').oninput = () => { if (qr) drawQr(); };
 $('#example').onclick = () => { $('#src').value = EXAMPLE; refresh(); };
 $('#copyAll').onclick = () => {
-  const full = $('#frameTop').value + $('#src').value + $('#frameBottom').value;
-  navigator.clipboard.writeText(full);
+  const llmPrompt = [
+    'Create a SCANPLAY mini-game in JavaScript for the runtime below.',
+    '',
+    'GAME IDEA:',
+    '[DESCRIBE YOUR GAME IDEA HERE — or ask for a fun original arcade game]',
+    '',
+    'STRICT OUTPUT & SIZE RULES:',
+    '1. Return ONLY the pure JavaScript code that goes inside #game-src (between the START and END lines).',
+    '2. Do NOT include HTML, CSS, \x3Cscript> tags, or the frame.html wrapper.',
+    '3. QR Size Budget (measured AFTER Terser minify + Brotli compression + 4-byte "QA" header):',
+    `   - Ideal target: <= ${TARGET} B (scans fast & reliably on phones)`,
+    `   - Practical max: <= ${WARN_LIMIT} B (avoid huge tables/arrays; keep code tight & compact)`,
+    `   - Hard limit (cannot exceed): ${ECC_MAX.L} B at ECC L (M: ${ECC_MAX.M} B, Q: ${ECC_MAX.Q} B, H: ${ECC_MAX.H} B)`,
+    '4. Engine: use crisp-game-lib (default: do NOT call init({...}); define title, description, options, update=()=>{...}) OR LittleJS (set E="l" and define gameInit, gameUpdate, gameRender).',
+    '5. Controls & Helpers: configure C ("j","d","a","b","p" or "x" for none), T ("y"/"n"), read pad (x,y,a,b,ap,bp,tap,dbl,hold,two,swipe,drag,fingers), and use Q(n) for shake / S(...) for synth.',
+    '6. Sandbox: 100% offline — no fetch/network/external assets, no popups (alert/confirm), declare globals (var ...).',
+    '',
+    '--- FULL FRAME.HTML RUNTIME REFERENCE BELOW ---',
+    '',
+  ].join('\n');
+  const full = llmPrompt + $('#frameTop').value + $('#src').value + $('#frameBottom').value;
+  navigator.clipboard.writeText(full).then(() => {
+    const btn = $('#copyAll'), old = btn.textContent;
+    btn.textContent = 'Copied!';
+    setTimeout(() => { btn.textContent = old; }, 1200);
+  }).catch(() => {});
 };
 $('#rerun').onclick = preview;
 $('#pvTheme').onchange = preview;
