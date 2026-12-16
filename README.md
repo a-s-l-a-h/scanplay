@@ -6,6 +6,8 @@
 
 SCANPLAY is a self-contained micro-game ecosystem where an entire JavaScript game is minified, Brotli-compressed, packed into **raw QR bytes** (not a URL, not Base64), and played completely offline inside a sandboxed native Android app.
 
+> **SCANPLAY Maker's studio:** Check out the **[SCANPLAY Maker](https://a-s-l-a-h.github.io/scanplay/)** to build QR games in your browser, or visit the **[22-Game QR Showcase](https://a-s-l-a-h.github.io/scanplay/showcasedemo.html)** to start scanning right away!
+
 ---
 
 ## Table of Contents
@@ -107,8 +109,12 @@ The Android app is designed to run untrusted scanned JavaScript safely:
 
 ## Getting Started
 
-### 1. Run the Maker Web App
-`makerPage/index.html` fetches `frame.html` via `fetch()`, so open it through any local static web server (not `file://`):
+### 1. Visit or Run the Maker Web App
+You can use the hosted version directly on GitHub Pages:
+- **Maker Studio:** [SCANPLAY Maker](https://a-s-l-a-h.github.io/scanplay/)
+- **22-Game QR Showcase:** [SCANPLAY Showcase](https://a-s-l-a-h.github.io/scanplay/showcasedemo.html)
+
+Or run it locally — `makerPage/index.html` fetches `frame.html` via `fetch()`, so open it through any local static web server (not `file://`):
 
 ```bash
 cd makerPage
