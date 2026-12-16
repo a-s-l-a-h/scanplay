@@ -176,7 +176,21 @@ HTMLCanvasElement.prototype.getContext=function(type,opts){
 </script>
 
 <script type="text/plain" id="game-src">
+  /* =========================================================================
+   FOR LLMs & DEVELOPERS — SCANPLAY GAME CODE AREA ONLY:
+   - Your real game JS lives ONLY between the START and END lines below
+     (where the {{...}} placeholder sits in frame.html).
+   - Output / edit ONLY pure JavaScript for inside that space.
+   - NO HTML, NO <script> tags, and do NOT keep {{...}} in your game code.
+   - Do NOT edit anything outside #game-src (HTML, CSS, or wrapper JS) —
+     only the code inside #game-src is packed into the QR code; changes
+     anywhere else will NOT work in the SCANPLAY app.
+   - For crisp-game-lib, do NOT call init({...}); write update=()=>{...},
+     and use C, T, pad, Q(), S() directly.
+   ========================================================================= */
+// === START OF SCANPLAY GAME JS (PURE JS ONLY — NO <script> TAGS) ===
 {{GAME}}
+// === END OF SCANPLAY GAME JS (DO NOT EDIT OUTSIDE #game-src) ===
 </script>
 
 <script nonce="{{NONCE}}">
