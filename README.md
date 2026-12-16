@@ -10,6 +10,12 @@ SCANPLAY is a self-contained micro-game ecosystem where an entire JavaScript gam
 
 ---
 
+
+<div align="center">
+  <video src="https://github.com/user-attachments/assets/d6d1bf93-44b2-482f-bdc3-e72b9cbb3301" width="600" autoplay loop muted playsinline controls></video>
+</div>
+
+
 ## Table of Contents
 
 - [How `frame.html` Differs Between Android & Maker](#how-framehtml-differs-between-android--maker)
