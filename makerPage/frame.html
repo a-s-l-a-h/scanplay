@@ -1,0 +1,674 @@
+<!DOCTYPE html>
+<html data-theme="{{THEME}}">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="{{CSP}}">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<style>
+:root{--bg:#f5f5f2;--glass:rgba(60,64,72,.10);--line:#cfd0c9;--text:#1b1d21;--accent:#2f6fed;--ink:#fff;--grow:0%;--side:25%}
+[data-theme=dark]{--bg:#0f1115;--glass:rgba(255,255,255,.07);--line:#30343c;--text:#e7e9ee;--accent:#7fa6ff;--ink:#0b1020}
+*{box-sizing:border-box;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;touch-action:none;overscroll-behavior:none;background:var(--bg)!important;color:var(--text)!important}
+body{font:600 12px system-ui,sans-serif}
+
+/* Orientation comes only from body.land (set by JS), never from @media */
+#app{position:fixed;inset:0;z-index:3;display:grid;
+  grid-template:"play play" calc(58% + var(--grow)) "plane plane" 56px "deck deck" minmax(0,1fr)/1fr 1fr;
+  padding:34px env(safe-area-inset-right) max(10px,env(safe-area-inset-bottom)) env(safe-area-inset-left)}
+#app>*{touch-action:none}
+#play{grid-area:play;min-width:0;min-height:0;position:relative}
+#plane{grid-area:plane;position:relative;height:50px;align-self:center;margin:0 12px;border:1px solid var(--line);border-radius:10px;background:var(--glass);overflow:hidden}
+#thumb{position:absolute;left:50%;top:50%;width:38px;height:24px;transform:translate(-50%,-50%);border-radius:7px;background:var(--text);opacity:.75;pointer-events:none;transition:left .12s ease,top .12s ease,background .12s ease}
+#plane.on #thumb{background:var(--accent);opacity:1;transition:none}
+
+#gear{position:fixed;left:10px;top:4px;z-index:8;width:28px;height:28px;border:1px solid var(--line);border-radius:50%;background:var(--glass);color:var(--text);font:15px/1 system-ui,sans-serif;display:grid;place-items:center;cursor:pointer}
+#menu{position:fixed;left:10px;top:36px;z-index:8;display:none;flex-direction:column;gap:8px;width:250px;max-width:calc(100vw - 20px);max-height:calc(100% - 46px);overflow-y:auto;touch-action:pan-y;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--bg);box-shadow:0 6px 20px rgba(0,0,0,.25)}
+#menu *{touch-action:pan-y}
+#menu.open{display:flex}
+#menu label{display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer;white-space:nowrap}
+#menu button{border:1px solid var(--line);border-radius:7px;background:transparent;color:var(--text);font:600 11px system-ui,sans-serif;padding:5px 8px;cursor:pointer}
+#menu button.on{background:var(--accent);border-color:var(--accent);color:var(--ink)}
+.mrow{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-shrink:0}
+.seg{display:flex;gap:3px}
+.panel{display:flex;flex-direction:column;gap:7px;padding:8px;border:1px solid var(--line);border-radius:9px;background:var(--glass);flex-shrink:0}
+.pos{display:grid;grid-template-columns:repeat(3,26px);gap:3px}
+#menu .pos button{height:22px;padding:0}
+
+/* Crisp canvas: hidden until fit() places it */
+canvas{position:fixed!important;left:0;top:0;transform:none!important;visibility:hidden;z-index:2;pointer-events:none;border-radius:10px;border:1px solid var(--line)}
+/* LittleJS canvases live inside #stage, and fit() sizes the stage */
+#stage{position:fixed!important;left:0;top:0;width:300px;height:300px;margin:0;z-index:2;visibility:hidden;overflow:hidden;pointer-events:none!important;border:1px solid var(--line);border-radius:10px;background:#000!important}
+#stage canvas{position:absolute!important;left:0!important;top:0!important;width:100%!important;height:100%!important;margin:0!important;border:0;border-radius:0;visibility:inherit!important}
+body:not(.little) #stage{display:none!important}
+
+#colL,#colR{display:none}
+#deck{grid-area:deck;display:flex;align-items:center;justify-content:space-evenly;gap:4px;padding:0 6px;min-width:0;min-height:0}
+#joy,#dpad{position:relative;flex:1;height:100%;max-width:170px;min-width:0;min-height:0}
+#base,#cross{position:absolute;left:50%;top:50%;width:140px;height:140px;margin:-70px;pointer-events:none}
+#base{border-radius:50%;border:2px solid var(--line);background:var(--glass)}
+#knob{position:absolute;left:50%;top:50%;margin:-32px;width:64px;height:64px;border-radius:50%;background:var(--accent);box-shadow:0 2px 8px rgba(0,0,0,.28);transition:transform .08s ease-out}
+#joy.on #knob{transition:none}
+#cross i{position:absolute;display:grid;place-items:center;width:46px;height:46px;border-radius:12px;border:2px solid var(--line);background:var(--glass);font-style:normal;font-size:17px}
+#cross i.on{background:var(--accent);border-color:var(--accent);color:var(--ink)}
+.btns{flex:1;height:100%;max-width:180px;min-width:0;min-height:0;display:flex;gap:16px;justify-content:center;align-items:center}
+.btns button{width:76px;height:76px;border-radius:50%;border:2px solid var(--line);background:var(--glass);color:var(--text);font:700 18px system-ui,sans-serif;touch-action:none;flex-shrink:0}
+#b,#b2{margin-top:36px}
+#a,#a2{margin-bottom:36px}
+.btns.single #a,.btns.single #b,.btns.single #a2,.btns.single #b2{margin:0}
+.btns button.on{background:var(--accent);border-color:var(--accent);color:var(--ink);transform:scale(.94)}
+
+/* A repositioned stick only catches touches on what you can see */
+#joy.moved,#dpad.moved{pointer-events:none;z-index:4}
+#joy.moved #base,#dpad.moved #cross{pointer-events:auto}
+
+body.nojoy #joy,body.nodpad #dpad,body.nobtn .btns,body.nodeck #deck,body.noplane #plane{display:none}
+
+/* Portrait variants */
+body:not(.land).crowded #base,body:not(.land).crowded #cross,body:not(.land).crowded .btns{transform:scale(.74)}
+body:not(.land).noplane #app{grid-template:"play play" calc(62% + var(--grow)) "deck deck" minmax(0,1fr)/1fr 1fr}
+body:not(.land).nodeck #app{grid-template:"play play" calc(62% + var(--grow)) "plane plane" minmax(0,1fr)/1fr 1fr}
+body:not(.land).nodeck #plane{height:110px;max-height:calc(100% - 20px);align-self:center;margin:0 12px}
+body:not(.land).noplane.nodeck #app{grid-template:"play play" 1fr/1fr 1fr}
+body:not(.land).pstick #app{grid-template:"play play" calc(62% + var(--grow)) "deck plane" minmax(0,1fr)/1fr 1fr}
+body:not(.land).pstick #deck{padding:0 4px 0 8px}
+body:not(.land).pstick #base,body:not(.land).pstick #cross{transform:scale(.88)}
+body:not(.land).pstick #plane{height:124px;max-height:calc(100% - 16px);align-self:center;margin:0 12px 0 4px}
+body:not(.land).pbtn #app{grid-template:"play play" calc(62% + var(--grow)) "deck deck" 68px "plane plane" minmax(0,1fr)/1fr 1fr}
+body:not(.land).pbtn #deck{padding:4px 12px}
+body:not(.land).pbtn .btns{height:100%;max-width:none;gap:20px}
+body:not(.land).pbtn .btns button{width:56px;height:56px;font-size:16px}
+body:not(.land).pbtn #a,body:not(.land).pbtn #b{margin:0}
+body:not(.land).pbtn #plane{height:calc(100% - 10px);max-height:110px;align-self:center;margin:4px 12px 6px}
+body:not(.land).nodeck #thumb,body:not(.land).pstick #thumb,body:not(.land).pbtn #thumb{width:40px;height:40px;border-radius:10px}
+
+/* Portrait touch pad width: medium 2/3 (default), small 1/3, large full */
+body:not(.land):not(.pstick) #plane{width:66.667%;justify-self:center;margin-left:0;margin-right:0}
+body:not(.land):not(.pstick)[data-ps=s] #plane{width:33.333%}
+body:not(.land):not(.pstick)[data-ps=l] #plane{width:calc(100% - 24px)}
+body:not(.land).pstick[data-ps=s] #plane{width:65%;justify-self:center}
+
+/* Landscape */
+body.land #app{padding-top:0;padding-bottom:0;grid-template:"left play right" minmax(0,1fr)/var(--side) 1fr var(--side)}
+body.land.noL #app{grid-template-columns:0 1fr var(--side)}
+body.land.noR #app{grid-template-columns:var(--side) 1fr 0}
+body.land.noL.noR #app{grid-template-columns:0 1fr 0}
+body.land #colL{grid-area:left}
+body.land #colR{grid-area:right}
+body.land #colL,body.land #colR{display:flex;flex-direction:column;align-items:center;justify-content:space-evenly;height:100%;min-height:0;min-width:0;gap:4px;padding:4px 0;overflow:hidden}
+body.land #colL.empty,body.land #colR.empty,body.land #deck{display:none}
+body.land #joy,body.land #dpad,body.land .btns{flex:1 1 0;width:100%;max-width:none;min-height:0;height:auto}
+body.land #plane{flex:0 0 33.333%;width:calc(100% - 12px);height:33.333%;min-height:44px;margin:0 6px;align-self:stretch}
+body.land[data-ps=s] #plane{flex-basis:22%;height:22%;width:66%;align-self:center}
+body.land[data-ps=l] #plane{flex-basis:46%;height:46%}
+body.land #thumb{width:36px;height:36px;border-radius:9px}
+
+#err{position:fixed;z-index:7;left:24px;right:24px;top:48px;padding:12px 14px;text-align:center;white-space:pre-line;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--text);font:600 14px/1.5 system-ui,sans-serif}
+#err:empty{display:none}
+body.failed #err{top:35%}
+body.failed #plane,body.failed #deck,body.failed #colL,body.failed #colR,body.failed #gear{visibility:hidden}
+/* Block any rogue element added outside the app */
+body > *:not(#app):not(#err):not(#stage):not(script):not(canvas){display:none!important;visibility:hidden!important;pointer-events:none!important}
+dialog,iframe,object,embed{display:none!important}
+</style>
+</head>
+<body>
+<div id="app">
+    <button id="gear" type="button" aria-label="Controls">&#9881;</button>
+    <div id="menu"></div>
+    <div id="colL"></div>
+    <div id="play"></div>
+    <div id="colR">
+        <div id="btns2" class="btns"><button id="b2" type="button">B</button><button id="a2" type="button">A</button></div>
+    </div>
+    <div id="plane"><div id="thumb"></div></div>
+    <div id="deck">
+        <div id="joy"><div id="base"><div id="knob"></div></div></div>
+        <div id="dpad">
+            <div id="cross">
+                <i style="left:47px;top:0">&#9650;</i><i style="left:0;top:47px">&#9664;&#xFE0E;</i>
+                <i style="left:94px;top:47px">&#9654;&#xFE0E;</i><i style="left:47px;top:94px">&#9660;</i>
+            </div>
+        </div>
+        <div id="btns" class="btns"><button id="b" type="button">B</button><button id="a" type="button">A</button></div>
+    </div>
+</div>
+<div id="stage"></div>
+<div id="err"></div>
+
+<!-- Engine file lists (inert). The web maker rewrites these paths to CDN links. -->
+<template id="lib-c"><script src="lib/sounds-some-sounds.js"></script><script src="lib/bundle.js"></script></template>
+<template id="lib-l"><script src="lib/littlejs.js"></script></template>
+
+<script nonce="{{NONCE}}">
+window.__CFG={{CFG}};
+window.C='';window.T='y';window.E='';
+window.pad={x:0,y:0,a:0,b:0,ap:0,bp:0,tap:0,dbl:0,hold:0,two:0,swipe:0,drag:0,fingers:[]};
+window.Q=function(n){var c=document.querySelector(window.__little?'#stage':'canvas');if(c&&c.animate)c.animate([{translate:n+'px 0'},{translate:-n+'px 0'},{translate:'0 0'}],140)};
+window.__err=function(detail,stopped){
+  console.warn(detail);
+  window.__first=window.__first||detail;   /* the first error is usually the real cause */
+  var cl=document.body.classList;
+  if(stopped)cl.add('failed');
+  document.getElementById('err').textContent=(cl.contains('failed')?"This game couldn't start.":'Something went wrong in this game.')
+    +'\nPlease restart it or update the app.'
+    +(window.__CFG.dev?'\n\n'+window.__first:'');
+};
+window.onerror=function(m){window.__err('Game error: '+m)};
+window.onunhandledrejection=function(e){window.__err('Game error: '+(e.reason&&e.reason.message||e.reason))};
+
+try{document.write=document.writeln=function(){};Object.freeze(document.write)}catch(e){}
+
+try{window.localStorage.getItem('_')}catch(e){
+  var _mem={};
+  Object.defineProperty(window,'localStorage',{value:{
+    getItem:function(k){return _mem[k]||null},
+    setItem:function(k,v){_mem[k]=String(v)},
+    removeItem:function(k){delete _mem[k]},
+    clear:function(){_mem={}}
+  },writable:false});
+}
+
+var _origGetContext=HTMLCanvasElement.prototype.getContext;
+HTMLCanvasElement.prototype.getContext=function(type,opts){
+  if(type==='2d'&&!window.__little)opts=Object.assign({willReadFrequently:true},opts);
+  return _origGetContext.call(this,type,opts);
+};
+</script>
+
+<script type="text/plain" id="game-src">
+{{GAME}}
+</script>
+
+<script nonce="{{NONCE}}">
+(function(){
+'use strict';
+var $=function(id){return document.getElementById(id)},CFG=window.__CFG,pad=window.pad;
+var NONCE=document.currentScript.nonce;
+var SRC=$('game-src').textContent
+  .replace(/\n;if\(typeof options==='object'&&options\)options\.theme='\w+';/,'').trim();
+var little=/(?:^|[;,\s{}()])E\s*=\s*(["'`])l(?:ittle(?:js)?)?\1/i.test(SRC);
+window.__little=little;
+if(little)document.body.classList.add('little');
+
+var st={},def={},own={},openKey='',volume=null;
+var app=$('app'),play=$('play'),plane=$('plane'),thumb=$('thumb'),stage=$('stage'),menu=$('menu');
+var colL=$('colL'),colR=$('colR'),deck=$('deck'),btns=$('btns'),btns2=$('btns2');
+var joy=$('joy'),dpad=$('dpad'),knob=$('knob'),base=$('base'),cross=$('cross'),arrows=cross.children;
+
+/* ---------- settings: game defaults, then the player's own changes for THIS game ---------- */
+function hash(s){for(var h=2166136261,i=0;i<s.length;i++)h=Math.imul(h^s.charCodeAt(i),16777619);return(h>>>0).toString(36)}
+var KEY='sp2:'+hash(SRC)+':'+SRC.length;
+try{own=JSON.parse(localStorage.getItem(KEY))||{}}catch(e){own={}}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(own))}catch(e){}}
+function get(k,p){return own[k]&&own[k][p]!==undefined?own[k][p]:def[k][p]}
+function set(k,p,v){(own[k]||(own[k]={}))[p]=v;save();apply();show()}
+function apply(){
+  ['j','d','a','b','p'].forEach(function(k){st[k]=get(k,'on')});
+  st.touch=get('t','on');setSound(get('s','on'));
+}
+
+/* Developer strings, e.g. CJ="lb l @r": position, size, landscape side */
+function parseControl(k,v){
+  if(typeof v!=='string')return;
+  v.toLowerCase().split(/[\s,]+/).forEach(function(t){
+    if(/^[lcr][tmb]$/.test(t))def[k].pos=t;
+    else if(/^[sml]$/.test(t))def[k].size=t;
+    else if(/^@[lr]$/.test(t)||((k==='a'||k==='b')&&t==='@b'))def[k].side=t[1].toUpperCase();
+  });
+}
+function buildDefaults(){
+  var cs=String(window.C||'').toLowerCase(),has=cs.length>0;
+  var mk=function(on,side){return{on:!!on,side:side,pos:'auto',size:'m'}};
+  def={
+    j:mk(has?cs.indexOf('j')>-1:(CFG.saved==='j'||(!CFG.saved&&CFG.mode==0)),'L'),
+    d:mk(has?cs.indexOf('d')>-1:(CFG.saved==='d'||(!CFG.saved&&CFG.mode==1)),'R'),
+    a:mk(has?cs.indexOf('a')>-1:CFG.a,'B'),
+    b:mk(has?cs.indexOf('b')>-1:CFG.b,'B'),
+    p:mk(has?cs.indexOf('p')>-1:true,'R'),
+    t:{on:!(window.T==='n'||window.T==='N'||window.T===0||window.T===false)},
+    s:{on:true},
+    v:{size:'s',lift:0}
+  };
+  parseControl('j',window.CJ);parseControl('d',window.CD);parseControl('a',window.CA);
+  parseControl('b',window.CB);parseControl('p',window.CP);
+  if(typeof window.CV==='string'){   /* game view, e.g. CV="m2" */
+    var s=/[sml]/i.exec(window.CV),n=/[0-3]/.exec(window.CV);
+    if(s)def.v.size=s[0].toLowerCase();
+    if(n)def.v.lift=+n[0];
+  }
+}
+
+/* ---------- input ---------- */
+var fresh=function(){return{ap:0,bp:0,tap:0,dbl:0,hold:0,two:0,swipe:0}};
+var next=fresh(),keys={},held={},jStick={x:0,y:0},dStick={x:0,y:0},sim={};
+var k=function(c){return keys[c]?1:0};
+
+/* LittleJS games can use keyIsDown() and keyDirection() with the touch controls */
+function simKeys(){
+  var cur={ArrowLeft:pad.x<-.3,ArrowRight:pad.x>.3,ArrowUp:pad.y<-.3,ArrowDown:pad.y>.3,Space:!!pad.a,KeyX:!!pad.b};
+  Object.keys(cur).forEach(function(code){
+    if(cur[code]===!!sim[code])return;
+    sim[code]=cur[code];
+    document.dispatchEvent(new KeyboardEvent(cur[code]?'keydown':'keyup',{code:code,bubbles:true}));
+  });
+}
+function sample(){
+  if(!little&&!window.ticks)next=fresh();
+  pad.x=jStick.x||dStick.x||Math.sign(k('ArrowRight')+k('KeyD')-k('ArrowLeft')-k('KeyA'));
+  pad.y=jStick.y||dStick.y||Math.sign(k('ArrowDown')+k('KeyS')-k('ArrowUp')-k('KeyW'));
+  pad.a=held.a||k('Space')||k('KeyZ')||next.ap;
+  pad.b=held.b||k('KeyX')||next.bp;
+  Object.assign(pad,next);
+  next=fresh();
+  if(little)simKeys();
+}
+
+/* ---------- sound ---------- */
+function initAc(){
+  if(!window.ac)window.ac=new(window.AudioContext||window.webkitAudioContext)();
+  if(st.sound&&window.ac.state==='suspended')window.ac.resume();
+}
+window.S=function(a,b,d,t,v){
+  if(!st.sound)return;
+  initAc();
+  var c=window.ac,g=c.createGain(),n=c.currentTime,u,l;
+  g.gain.setValueAtTime(v||d,n);
+  g.gain.exponentialRampToValueAtTime(.001,n+(v?d:a));
+  g.connect(c.destination);
+  if(v){
+    u=c.createOscillator();u.type=t||'sine';
+    u.frequency.setValueAtTime(Math.max(1,a),n);
+    u.frequency.exponentialRampToValueAtTime(Math.max(1,b),n+d);
+    u.connect(g);u.start(n);u.stop(n+d);
+  }else{
+    u=c.createBufferSource();
+    u.buffer=c.createBuffer(1,l=c.sampleRate*a|0,c.sampleRate);
+    for(var ch=u.buffer.getChannelData(0);l--;)ch[l]=Math.random()*2-1;
+    l=c.createBiquadFilter();l.frequency.value=b;
+    u.connect(l);l.connect(g);u.start(n);u.stop(n+a);
+  }
+};
+function setSound(on){
+  st.sound=!!on;
+  if(window.sss&&typeof sss.setVolume==='function')sss.setVolume(on?1:0);
+  if(little&&typeof setSoundVolume==='function'){
+    if(volume===null)volume=soundVolume;
+    setSoundVolume(on?volume:0);
+  }
+  if(window.ac){
+    if(on&&window.ac.state==='suspended')window.ac.resume();
+    else if(!on&&window.ac.state==='running')window.ac.suspend();
+  }
+}
+function startAudio(){if(st.sound){initAc();if(window.sss&&typeof sss.startAudio==='function')sss.startAudio()}}
+function wake(){
+  startAudio();
+  if(!little)['keydown','keyup'].forEach(function(t){document.dispatchEvent(new KeyboardEvent(t,{code:'Enter'}))});
+  if(navigator.vibrate)navigator.vibrate(8);
+}
+['pointerdown','keydown'].forEach(function(t){addEventListener(t,startAudio,{once:true,capture:true})});
+
+/* controls and menu never count as screen touches */
+['joy','dpad','btns','btns2','gear','menu'].forEach(function(id){
+  ['pointerdown','touchstart','touchmove','touchend','mousedown','mouseup'].forEach(function(t){
+    $(id).addEventListener(t,function(e){e.stopPropagation();if(t!=='touchstart'&&id!=='menu'&&id!=='gear')e.preventDefault()},{passive:false});
+  });
+});
+if(little)['touchstart','touchmove','touchend','mousedown','mouseup'].forEach(function(t){
+  plane.addEventListener(t,function(e){e.stopPropagation()},{passive:true});
+});
+
+/* ---------- joystick and d-pad ---------- */
+var jId=null,jOrg=null,dId=null,dOrg=null;
+function steerJ(x,y){
+  var m=Math.hypot(x,y),dz=.15;
+  if(m<=dz){jStick.x=0;jStick.y=0}
+  else{var s=Math.min(1,(m-dz)/(1-dz))/m;jStick.x=+(x*s).toFixed(3);jStick.y=+(y*s).toFixed(3)}
+  var d=Math.max(1,m);
+  knob.style.transform='translate('+(x/d*40)+'px,'+(y/d*40)+'px)';
+}
+function steerD(x,y){
+  dStick.x=Math.abs(x)>.28?Math.sign(x):0;
+  dStick.y=Math.abs(y)>.28?Math.sign(y):0;
+  [dStick.y<0,dStick.x<0,dStick.x>0,dStick.y>0].forEach(function(v,i){arrows[i].classList.toggle('on',v)});
+}
+function joyAt(e){
+  if(!jOrg){var r=base.getBoundingClientRect();jOrg={x:r.left+r.width/2,y:r.top+r.height/2,r:Math.max(16,r.width*.34)}}
+  steerJ((e.clientX-jOrg.x)/jOrg.r,(e.clientY-jOrg.y)/jOrg.r);
+}
+function dpadAt(e){
+  if(!dOrg){var r=cross.getBoundingClientRect();dOrg={x:r.left+r.width/2,y:r.top+r.height/2,r:Math.max(16,r.width*.32)}}
+  steerD((e.clientX-dOrg.x)/dOrg.r,(e.clientY-dOrg.y)/dOrg.r);
+}
+function release(){jId=null;jOrg=null;dId=null;dOrg=null;joy.classList.remove('on');steerJ(0,0);steerD(0,0)}
+joy.onpointerdown=function(e){
+  if(jId!==null)return;
+  jId=e.pointerId;jOrg=null;joy.classList.add('on');joy.setPointerCapture(jId);joyAt(e);wake();
+};
+joy.onpointermove=function(e){if(e.pointerId===jId)joyAt(e)};
+joy.onpointerup=joy.onpointercancel=joy.onlostpointercapture=function(e){
+  if(e.pointerId===jId){jId=null;jOrg=null;joy.classList.remove('on');steerJ(0,0)}
+};
+dpad.onpointerdown=function(e){
+  if(dId!==null)return;
+  dId=e.pointerId;dOrg=null;dpad.setPointerCapture(dId);dpadAt(e);wake();
+};
+dpad.onpointermove=function(e){if(e.pointerId===dId)dpadAt(e)};
+dpad.onpointerup=dpad.onpointercancel=dpad.onlostpointercapture=function(e){
+  if(e.pointerId===dId){dId=null;dOrg=null;steerD(0,0)}
+};
+
+/* ---------- A and B ---------- */
+var btnPtr={a:new Set(),b:new Set()};
+function syncBtn(n){
+  var on=btnPtr[n].size>0;held[n]=on?1:0;
+  [$(n),$(n+'2')].forEach(function(el){el.classList.toggle('on',on)});
+}
+['a','b'].forEach(function(n){
+  [$(n),$(n+'2')].forEach(function(el){
+    el.onpointerdown=function(e){el.setPointerCapture(e.pointerId);btnPtr[n].add(e.pointerId);next[n+'p']=1;syncBtn(n);wake()};
+    el.onpointerup=el.onpointercancel=el.onlostpointercapture=function(e){btnPtr[n].delete(e.pointerId);syncBtn(n)};
+  });
+});
+
+/* ---------- screen touch and touch pad ---------- */
+var fingers=new Map(),lastTap=0;
+function gameCanvas(){
+  if(!little)return document.querySelector('canvas');
+  return typeof mainCanvas!=='undefined'&&mainCanvas?mainCanvas:stage.querySelector('canvas');
+}
+function gameSize(){
+  if(little&&typeof mainCanvasSize!=='undefined'&&mainCanvasSize.x>0)return{w:mainCanvasSize.x,h:mainCanvasSize.y};
+  var c=gameCanvas();return c?{w:c.width,h:c.height}:{w:0,h:0};
+}
+function at(e,el){
+  var c=gameCanvas();if(!c)return{x:0,y:0};
+  var g=gameSize(),r=(el===plane?plane:c).getBoundingClientRect();
+  var x=(e.clientX-r.left)*g.w/r.width,y=(e.clientY-r.top)*g.h/r.height;
+  if(el===plane){x=Math.max(0,Math.min(g.w,x));y=Math.max(0,Math.min(g.h,y))}
+  return{x:x,y:y};
+}
+function showThumb(e){
+  if(e){
+    var r=plane.getBoundingClientRect(),hw=thumb.offsetWidth/2||24,hh=thumb.offsetHeight/2||18;
+    thumb.style.left=Math.max(hw,Math.min(r.width-hw,e.clientX-r.left))+'px';
+    thumb.style.top=r.height>42?Math.max(hh,Math.min(r.height-hh,e.clientY-r.top))+'px':'';
+    plane.classList.add('on');
+  }else if(!Array.from(fingers.values()).some(function(f){return f.el===plane})){
+    plane.classList.remove('on');thumb.style.left='';thumb.style.top='';
+  }
+}
+function share(){pad.fingers=Array.from(fingers.values()).map(function(f){return f.pos});pad.drag=pad.fingers[0]||0}
+[play,plane].forEach(function(el){
+  ['touchstart','touchmove','touchend','mousedown','mouseup'].forEach(function(t){
+    el.addEventListener(t,function(e){
+      if(el===play&&!st.touch&&(little||t==='touchstart'||t==='mousedown'))e.stopPropagation();
+    },{passive:true});
+  });
+  el.onpointerdown=function(e){
+    if(el===play&&!st.touch){e.stopPropagation();return}
+    el.setPointerCapture(e.pointerId);
+    var f={el:el,x:e.clientX,y:e.clientY,pos:at(e,el),used:0};
+    f.timer=setTimeout(function(){next.hold=f.pos;f.used=1},450);
+    fingers.set(e.pointerId,f);
+    if(fingers.size===2){next.two=1;fingers.forEach(function(g){g.used=1;clearTimeout(g.timer)})}
+    if(el===plane){showThumb(e);wake()}
+    share();
+  };
+  el.onpointermove=function(e){
+    var f=fingers.get(e.pointerId);if(!f)return;
+    f.pos=at(e,f.el);
+    var dx=e.clientX-f.x,dy=e.clientY-f.y;
+    if(Math.hypot(dx,dy)>24){
+      next.swipe=Math.abs(dx)>Math.abs(dy)?[Math.sign(dx),0]:[0,Math.sign(dy)];
+      f.x=e.clientX;f.y=e.clientY;f.used=1;clearTimeout(f.timer);
+    }
+    if(f.el===plane)showThumb(e);
+    share();
+  };
+  el.onpointerup=el.onpointercancel=el.onlostpointercapture=function(e){
+    var f=fingers.get(e.pointerId);if(!f)return;
+    clearTimeout(f.timer);
+    if(!f.used&&e.type==='pointerup'){
+      next.tap=f.pos;
+      var dbl=e.timeStamp-lastTap<300;
+      if(dbl)next.dbl=f.pos;
+      if(f.el===plane){if(dbl)next.bp=1;else next.ap=1}
+      lastTap=dbl?0:e.timeStamp;
+    }
+    fingers.delete(e.pointerId);
+    if(f.el===plane)showThumb();
+    share();
+  };
+});
+
+/* desktop keyboard (synthetic events are ignored to avoid stuck keys) */
+addEventListener('keydown',function(e){if(!e.isTrusted)return;keys[e.code]=1;if(e.repeat)return;if(e.code==='Space'||e.code==='KeyZ')next.ap=1;if(e.code==='KeyX')next.bp=1});
+addEventListener('keyup',function(e){if(e.isTrusted)keys[e.code]=0});
+
+/* ---------- game view ---------- */
+function fit(){
+  var c=gameCanvas(),g=gameSize();if(!c||g.w<1||g.h<1)return false;
+  var r=play.getBoundingClientRect();
+  if(r.width<40||r.height<40)return false;
+  var z=get('v','size'),mx=z==='l'?2:z==='m'?6:12,my=z==='l'?2:z==='m'?4:8;
+  var lift=Math.min(get('v','lift')*16,r.height*.2);
+  var s=Math.min((r.width-mx)/g.w,(r.height-my-lift)/g.h);
+  if(s<=0)return false;
+  var w=g.w*s,h=g.h*s,el=little?stage:c;
+  var ws=w+'px',hs=h+'px';
+  var ls=(r.left+(r.width-w)/2)+'px',ts=(r.top+Math.max(my/2,(r.height-h)/2-lift))+'px';
+  if(el.style.width!==ws||el.style.height!==hs||el.style.left!==ls||el.style.top!==ts){
+    el.style.width=ws;el.style.height=hs;el.style.left=ls;el.style.top=ts;
+  }
+  if(el.style.visibility!=='visible')el.style.visibility='visible';
+  return true;
+}
+
+/* ---------- control layout ---------- */
+function isLand(){return innerWidth>innerHeight}
+function mul(key){var z=get(key,'size');return z==='s'?.8:z==='l'?1.2:1}
+
+function place(){
+  var land=isLand(),cl=document.body.classList;
+  cl.toggle('land',land);
+  var sa=get('a','side'),sb=get('b','side');
+  var a1=st.a&&(!land||sa!=='R'),b1=st.b&&(!land||sb!=='R');
+  var a2=land&&st.a&&sa!=='L',b2=land&&st.b&&sb!=='L';
+  $('a').style.display=a1?'':'none';$('b').style.display=b1?'':'none';
+  $('a2').style.display=a2?'':'none';$('b2').style.display=b2?'':'none';
+  btns.style.display=(a1||b1)?'':'none';
+  btns2.style.display=(a2||b2)?'':'none';
+  btns.classList.toggle('single',a1!==b1);
+  btns2.classList.toggle('single',a2!==b2);
+  if(land){
+    var sj=get('j','side'),sd=get('d','side'),sp=get('p','side');
+    (sj==='R'?colR:colL).appendChild(joy);
+    (sd==='R'?colR:colL).appendChild(dpad);
+    (sp==='R'?colR:colL).appendChild(plane);
+    colL.appendChild(btns);
+    colR.appendChild(btns2);
+    var L=(st.j&&sj==='L')||(st.d&&sd==='L')||(st.p&&sp==='L')||a1||b1;
+    var R=(st.j&&sj==='R')||(st.d&&sd==='R')||(st.p&&sp==='R')||a2||b2;
+    colL.classList.toggle('empty',!L);colR.classList.toggle('empty',!R);
+    cl.toggle('noL',!L);cl.toggle('noR',!R);
+  }else{
+    colL.classList.remove('empty');colR.classList.remove('empty');
+    cl.remove('noL','noR');
+    app.insertBefore(plane,deck);
+    deck.appendChild(joy);deck.appendChild(dpad);deck.appendChild(btns);
+  }
+}
+
+/* uses clientWidth/Height so scaled elements cannot cause a shrink loop */
+function scaleControls(){
+  var land=isLand(),cl=document.body.classList;
+  var cls=land?1:(cl.contains('crowded')?.74:(cl.contains('pstick')?.88:1));
+  [[joy,base,'j'],[dpad,cross,'d']].forEach(function(p){
+    var cw=p[0].clientWidth,ch=p[0].clientHeight;
+    if(p[0].offsetParent===null||cw<10||ch<10)return;
+    var s=Math.min(cls*mul(p[2]),(cw-6)/140,(ch-6)/140);
+    p[1].style.transform='scale('+Math.max(.35,s).toFixed(3)+')';
+  });
+  ['a','b'].forEach(function(n){$(n).style.scale=$(n+'2').style.scale=mul(n)});
+  var big=Math.max(1,st.a?mul('a'):1,st.b?mul('b'):1);
+  [btns,btns2].forEach(function(box){
+    box.style.transform='';
+    var cw=box.clientWidth,ch=box.clientHeight;
+    if(box.offsetParent===null||cw<10||ch<10||(!land&&cl.contains('pbtn')))return;
+    var one=box.classList.contains('single');
+    var max=!land&&cl.contains('crowded')?.74:1;
+    var s=Math.min(max,(cw-4)/((one?78:170)*big),(ch-4)/((one?78:114)*big));
+    if(s<max)box.style.transform='scale('+Math.max(.35,s).toFixed(3)+')';
+  });
+}
+
+/* custom positions: move only what was customised, everything else stays put */
+function position(){
+  var items=[[joy,base,'j'],[dpad,cross,'d'],[plane,plane,'p'],
+    [$('a'),$('a'),'a'],[$('b'),$('b'),'b'],[$('a2'),$('a2'),'a'],[$('b2'),$('b2'),'b']];
+  items.forEach(function(it){it[0].style.translate='';it[0].classList.remove('moved')});
+  var land=isLand(),ar=app.getBoundingClientRect();
+  var bottom=innerHeight-parseFloat(getComputedStyle(app).paddingBottom);
+  items.forEach(function(it){
+    var el=it[0],vis=it[1],pos=get(it[2],'pos');
+    if(pos==='auto'||vis.offsetParent===null)return;
+    var col=el.closest('#colL,#colR');
+    var z=land&&col?col.getBoundingClientRect()
+      :{left:ar.left,right:ar.right,top:play.getBoundingClientRect().bottom,bottom:bottom};
+    var r=vis.getBoundingClientRect(),h=pos[0],v=pos[1];
+    var x=h==='l'?z.left+6:h==='r'?z.right-6-r.width:(z.left+z.right-r.width)/2;
+    var y=v==='t'?z.top+4:v==='b'?z.bottom-4-r.height:(z.top+z.bottom-r.height)/2;
+    var p=el.parentElement,f=p.classList.contains('btns')&&p.offsetWidth?p.getBoundingClientRect().width/p.offsetWidth:1;
+    el.style.translate=((x-r.left)/f)+'px '+((y-r.top)/f)+'px';
+    el.classList.add('moved');
+  });
+}
+
+/* ---------- menu ---------- */
+var NAMES={j:'Joystick',d:'D-pad',a:'Button A',b:'Button B',p:'Touch pad'};
+function seg(key,prop,opts){
+  var cur=String(get(key,prop));
+  return '<span class="seg">'+opts.map(function(o){
+    return '<button type="button" data-k="'+key+'" data-p="'+prop+'" data-v="'+o[0]+'"'+(cur===String(o[0])?' class="on"':'')+'>'+o[1]+'</button>';
+  }).join('')+'</span>';
+}
+function row(label,html){return '<div class="mrow"><span>'+label+'</span>'+html+'</div>'}
+function check(key,label){return '<label><input type="checkbox" data-k="'+key+'"'+(get(key,'on')?' checked':'')+'> '+label+'</label>'}
+function renderMenu(){
+  var top=menu.scrollTop,out='';
+  Object.keys(NAMES).forEach(function(key){
+    out+='<div class="mrow">'+check(key,NAMES[key])+'<button type="button" data-open="'+key+'">'+(openKey===key?'&#9650;':'&#9660;')+'</button></div>';
+    if(openKey!==key)return;
+    var sides=[['L','Left'],['R','Right']];
+    if(key==='a'||key==='b')sides.splice(1,0,['B','Both']);
+    var grid='<span class="pos">';
+    ['lt','ct','rt','lm','cm','rm','lb','cb','rb'].forEach(function(c){
+      grid+='<button type="button" aria-label="'+c+'" data-k="'+key+'" data-p="pos" data-v="'+c+'"'+(get(key,'pos')===c?' class="on"':'')+'>&#8226;</button>';
+    });
+    out+='<div class="panel">'
+      +row('Size',seg(key,'size',key==='p'?[['s','1/3'],['m','2/3'],['l','Full']]:[['s','S'],['m','M'],['l','L']]))
+      +row('Landscape side',seg(key,'side',sides))
+      +row('Position',grid+'</span>')
+      +row('',seg(key,'pos',[['auto','Auto position']]))
+      +'</div>';
+  });
+  out+=row('Screen size',seg('v','size',[['s','S'],['m','M'],['l','L']]));
+  out+=row('Screen lift',seg('v','lift',[[0,'0'],[1,'1x'],[2,'2x'],[3,'3x']]));
+  out+=check('t','Screen touch')+check('s','Sound');
+  out+='<button type="button" data-reset="1">Reset to game default</button>';
+  menu.innerHTML=out;menu.scrollTop=top;
+}
+menu.addEventListener('change',function(e){if(e.target.dataset.k)set(e.target.dataset.k,'on',e.target.checked)});
+menu.addEventListener('click',function(e){
+  var b=e.target.closest('button');if(!b)return;
+  e.stopPropagation();
+  var d=b.dataset;
+  if(d.open){openKey=openKey===d.open?'':d.open;renderMenu()}
+  else if(d.reset){own={};save();apply();show()}
+  else set(d.k,d.p,d.p==='lift'?+d.v:d.v);
+});
+$('gear').onclick=function(e){e.stopPropagation();menu.classList.toggle('open')};
+addEventListener('pointerdown',function(e){
+  if(!menu.contains(e.target)&&e.target!==$('gear'))menu.classList.remove('open');
+},true);
+
+/* ---------- show and relayout ---------- */
+var lastLand=isLand();
+function show(){
+  var hasBtn=st.a||st.b,cl=document.body.classList,z=get('v','size'),root=document.documentElement.style;
+  lastLand=isLand();
+  cl.toggle('nojoy',!st.j);cl.toggle('nodpad',!st.d);
+  cl.toggle('nobtn',!hasBtn);cl.toggle('nodeck',!st.j&&!st.d&&!hasBtn);
+  cl.toggle('noplane',!st.p);cl.toggle('crowded',st.j&&st.d&&hasBtn);
+  cl.toggle('pstick',st.p&&!hasBtn&&(st.j!==st.d));
+  cl.toggle('pbtn',st.p&&!st.j&&!st.d&&hasBtn);
+  document.body.dataset.ps=get('p','size');
+  root.setProperty('--grow',z==='l'?'8%':z==='m'?'4%':'0%');
+  root.setProperty('--side',z==='l'?'20%':z==='m'?'22.5%':'25%');
+  place();renderMenu();release();scaleControls();fit();position();
+}
+function relayout(){
+  if(isLand()!==lastLand)show();
+  else{scaleControls();fit();position()}
+}
+
+/* ---------- start ---------- */
+function fail(m){window.__err(m,true)}
+function start(){
+  var guard=0;
+  var tick=function(){sample();if((++guard&15)===0)relayout()};
+  if(little){
+    var gi=window.gameInit,gu=window.gameUpdate,gr=window.gameRender;
+    if(!gi&&!gu&&!gr)return fail('Define gameInit, gameUpdate or gameRender.');
+    var none=function(){};
+    if(typeof setInputPreventDefault==='function')setInputPreventDefault(false);
+    engineInit(gi||none,function(){tick();if(gu)gu()},window.gameUpdatePost||none,
+      gr||none,window.gameRenderPost||none,[],stage);
+  }else{
+    if(typeof window.onLoad!=='function')return fail('The game engine did not load');
+    if(!document.querySelector('canvas')){
+      if(typeof window.update!=='function')return fail('The game did not start. Define update() or call init({...}).');
+      window.onLoad();
+    }
+    var g=window.update;
+    window.update=function(){sample();g();if((++guard&15)===0)relayout()};
+  }
+  apply();
+  addEventListener('resize',relayout);
+  if(window.visualViewport)visualViewport.addEventListener('resize',relayout);
+  if(window.ResizeObserver){var ro=new ResizeObserver(relayout);ro.observe(play);ro.observe(document.documentElement)}
+  new MutationObserver(relayout).observe(document.body,{childList:true});
+  var tries=0;
+  (function again(){if(fit())position();else if(++tries<600)requestAnimationFrame(again)})();
+  show();
+}
+function runGame(){
+  if(little&&typeof setCanvasFixedSize==='function')setCanvasFixedSize(vec2(720,720));
+  var s=document.createElement('script');
+  s.nonce=NONCE;s.textContent=SRC;
+  document.body.appendChild(s);
+  if(!window.options)window.options={};
+  var t=window.options.theme;
+  if(!t||t==='dark'||t==='simple')window.options.theme=CFG.dark?'dark':'simple';
+  if(typeof window.options.isPlayingBgm==='undefined')window.options.isPlayingBgm=true;
+  buildDefaults();
+  ['j','d','a','b','p'].forEach(function(key){st[key]=get(key,'on')});
+  st.touch=get('t','on');st.sound=get('s','on');
+  if(document.readyState==='complete')setTimeout(start,0);
+  else addEventListener('load',start);
+}
+/* engine first, then the game, the same order as before */
+var libs=Array.prototype.map.call($(little?'lib-l':'lib-c').content.querySelectorAll('script'),function(s){return s.getAttribute('src')});
+(function load(i){
+  if(i>=libs.length)return runGame();
+  var s=document.createElement('script');
+  s.nonce=NONCE;s.src=libs[i];
+  s.onload=function(){load(i+1)};
+  s.onerror=function(){fail('Engine file missing: '+libs[i])};
+  document.head.appendChild(s);
+})(0);
+})();
+</script>
+</body>
+</html>

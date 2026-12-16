@@ -1,0 +1,1028 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SCANPLAY · Maker</title>
+<script>
+// Independent Maker UI theme (does not touch frame.html or #pvTheme)
+(function(){
+  try{
+    var t=localStorage.getItem('scanplay.maker.theme');
+    if(!t)t=matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light';
+    document.documentElement.setAttribute('data-ui-theme',t);
+    document.documentElement.setAttribute('data-ui-accent','orange');
+  }catch(e){}
+})();
+</script>
+<style>
+:root{
+  /* Accent: Retro Orange (Default, cycles smoothly under the hood) */
+  --accent:#ff6a28;
+  --accent-ink:#141416;
+  --accent-dark-txt:#ff7c40;
+
+  /* Light Studio: Warm Archival Paper + Ink */
+  --bg:#f4f2ec;
+  --dot:#ccc8bc;
+  --panel:#ffffff;
+  --panel-alt:#f7f5f0;
+  --panel-dot:#dad6c9;
+  --header-bg:var(--accent);
+  --header-ink:var(--accent-ink);
+  --code-bg:#fcfbf8;
+  --line:#161618;
+  --line-soft:#dfdcd2;
+  --text:#141416;
+  --muted:#5e5d58;
+  --pri-bg:#141416;
+  --pri-ink:var(--accent-dark-txt);
+  --chip-bg:#f0ede4;
+  --ok:#15803d;
+  --warn:#b45309;
+  --bad:#dc2626;
+}
+:root[data-ui-accent="gold"]{
+  --accent:#f0b232;
+  --accent-ink:#141416;
+  --accent-dark-txt:#f0b232;
+}
+:root[data-ui-accent="red"]{
+  --accent:#eb3b2e;
+  --accent-ink:#ffffff;
+  --accent-dark-txt:#ff5c50;
+}
+:root[data-ui-accent="mint"]{
+  --accent:#28d994;
+  --accent-ink:#141416;
+  --accent-dark-txt:#34e8a1;
+}
+
+:root[data-ui-theme="dark"]{
+  /* Dark Studio: Midnight Slate + Cycling Accent */
+  --bg:#0e1015;
+  --dot:#222633;
+  --panel:#151821;
+  --panel-alt:#10131a;
+  --panel-dot:#262b38;
+  --header-bg:#151821;
+  --header-ink:#f2f2ec;
+  --code-bg:#0b0d12;
+  --line:#2d3242;
+  --line-soft:#222634;
+  --text:#f2f2ec;
+  --muted:#9197a8;
+  --pri-bg:var(--accent);
+  --pri-ink:var(--accent-ink);
+  --chip-bg:#1e2230;
+  --ok:#4ade80;
+  --warn:#fbbf24;
+  --bad:#f87171;
+}
+
+*{box-sizing:border-box}
+body{
+  margin:0;
+  background-color:var(--bg);
+  background-image:radial-gradient(var(--dot) 1px,transparent 1px);
+  background-size:18px 18px;
+  color:var(--text);
+  font:14px/1.5 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+  -webkit-font-smoothing:antialiased;
+}
+
+/* Header (scrolls naturally with page) */
+header{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:16px;
+  flex-wrap:wrap;
+  padding:7px 24px;
+  background:var(--header-bg);
+  color:var(--header-ink);
+  border-bottom:1px solid var(--line);
+  transition:background-color 1.2s ease,color .6s ease;
+}
+.brand{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.logo{
+  display:inline-flex;
+  align-items:center;
+  color:var(--header-ink);
+  transition:color .6s ease;
+}
+:root[data-ui-theme="dark"] .logoWord{color:var(--accent);transition:color 1.2s ease}
+.tagline{
+  font:600 11.5px/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  letter-spacing:.06em;
+  text-transform:uppercase;
+  color:var(--header-ink);
+  opacity:.78;
+  padding-left:14px;
+  border-left:1px solid currentColor;
+  transition:color .6s ease;
+}
+:root[data-ui-theme="dark"] .tagline{color:var(--muted);opacity:1;border-left-color:var(--line)}
+
+/* Centered Header Mini Pixel Animation (Gamer playing Pong, click to pause/resume) */
+.hdrGame{
+  flex:1;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  padding-right:clamp(0px,16vw,250px);
+  min-width:0;
+  color:var(--header-ink);
+  transition:color .6s ease;
+}
+:root[data-ui-theme="dark"] .hdrGame{color:var(--accent);transition:color 1.2s ease}
+.hdrAnim{
+  display:inline-flex;
+  align-items:center;
+  padding:3px 6px;
+  cursor:pointer;
+  user-select:none;
+  opacity:.92;
+  transition:opacity .2s ease;
+}
+.hdrAnim:hover{opacity:1}
+.hdrAnim:focus-visible{outline:1px dashed currentColor}
+.hdrAnim.paused{opacity:.5}
+.hdrAnim.paused .gmBody,
+.hdrAnim.paused .gmPad,
+.hdrAnim.paused .gmPadL,
+.hdrAnim.paused .gmPadR,
+.hdrAnim.paused .gmBall{animation-play-state:paused}
+.hdrGame svg{display:block;overflow:visible}
+.gmBody{animation:gmBob .9s steps(1) infinite}
+.gmPad{animation:gmTap .45s steps(1) infinite}
+.gmPadL{animation:gmPadL 4.2s linear infinite}
+.gmPadR{animation:gmPadR 4.2s linear infinite}
+.gmBall{animation:gmBall 4.2s linear infinite}
+@keyframes gmBob{
+  0%,100%{transform:translateY(0)}
+  50%{transform:translateY(-1px)}
+}
+@keyframes gmTap{
+  0%,100%{transform:translateY(0)}
+  50%{transform:translateY(1px)}
+}
+@keyframes gmPadL{
+  0%,100%{transform:translateY(3px)}
+  25%{transform:translateY(1px)}
+  55%{transform:translateY(5px)}
+  80%{transform:translateY(2px)}
+}
+@keyframes gmPadR{
+  0%,100%{transform:translateY(1px)}
+  25%{transform:translateY(3px)}
+  50%{transform:translateY(5px)}
+  75%{transform:translateY(2px)}
+}
+@keyframes gmBall{
+  0%,100%{transform:translate(0px,3px)}
+  18%{transform:translate(27px,0px)}
+  50%{transform:translate(74px,6px)}
+  72%{transform:translate(41px,8px)}
+}
+@media (max-width:1120px){
+  .hdrGame{padding-right:0}
+  .hdrGame svg{width:252px;height:32px}
+}
+@media (max-width:920px){.hdrGame{display:none}}
+@media (prefers-reduced-motion:reduce){
+  .gmBody,.gmPad,.gmPadL,.gmPadR,.gmBall{animation:none}
+}
+
+/* Independent Light / Dark Switch */
+.uiThemeToggle{
+  display:inline-flex;
+  border:1px solid var(--line);
+  border-radius:999px;
+  background:var(--panel);
+  padding:2px;
+  gap:2px;
+}
+.uiThemeToggle button{
+  border:0;
+  border-radius:999px;
+  background:transparent;
+  color:var(--muted);
+  padding:5px 12px;
+  font:700 11px/1 ui-monospace,Menlo,Consolas,monospace;
+  text-transform:uppercase;
+  letter-spacing:.05em;
+}
+.uiThemeToggle button:hover{color:var(--text);background:transparent}
+.uiThemeToggle button.on{
+  background:var(--pri-bg);
+  color:var(--pri-ink);
+  transition:background-color 1.2s ease,color .6s ease;
+}
+
+/* Top Studio Grid */
+main{
+  display:grid;
+  grid-template-columns:minmax(0,1fr) 392px;
+  gap:18px;
+  padding:16px 24px 0;
+  max-width:1420px;
+  margin:auto;
+  align-items:stretch;
+}
+main.land{grid-template-columns:minmax(0,1fr) 688px;max-width:1560px}
+main>div{display:flex;flex-direction:column}
+main>div>.card{flex:1;display:flex;flex-direction:column}
+.subMain{
+  grid-template-columns:1fr;
+  padding-top:0;
+  padding-bottom:36px;
+}
+@media (max-width:1180px){main.land{grid-template-columns:1fr}}
+@media (max-width:960px){main{grid-template-columns:1fr}}
+
+/* Cards & Typography */
+.card{
+  background:var(--panel);
+  border:1px solid var(--line);
+  padding:16px 18px;
+  margin-bottom:18px;
+}
+h2{
+  margin:0 0 4px;
+  font-size:16.5px;
+  font-weight:700;
+  letter-spacing:-.02em;
+  line-height:1.25;
+}
+.hint{
+  color:var(--muted);
+  margin:0 0 11px;
+  font-size:13px;
+  line-height:1.5;
+}
+.hint code{
+  font:600 11.5px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  padding:2px 6px;
+  border-radius:4px;
+  background:var(--chip-bg);
+  border:1px solid var(--line-soft);
+  color:var(--text);
+}
+
+/* Code Workbench */
+textarea{
+  width:100%;
+  font:12.5px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  background:var(--code-bg);
+  color:var(--text);
+  border:1px solid var(--line);
+  border-radius:0;
+  padding:10px 12px;
+  resize:vertical;
+  tab-size:2;
+}
+textarea:focus{outline:none}
+textarea::-webkit-scrollbar{width:8px;height:8px}
+textarea::-webkit-scrollbar-thumb{background:var(--line-soft)}
+textarea::-webkit-scrollbar-track{background:transparent}
+
+.codeStack{
+  flex:1;
+  display:flex;
+  flex-direction:column;
+  border:1px solid var(--line);
+  background:var(--code-bg);
+}
+.codeStack textarea{border:0;display:block}
+#frameTop{
+  height:40px;
+  min-height:36px;
+  resize:none;
+  background:var(--panel-alt);
+  color:var(--muted);
+  font-size:11.5px;
+  line-height:1.35;
+  border-bottom:1px solid var(--line-soft);
+  padding:6px 12px;
+}
+#frameBottom{
+  height:40px;
+  min-height:36px;
+  resize:none;
+  background:var(--panel-alt);
+  color:var(--muted);
+  font-size:11.5px;
+  line-height:1.35;
+  border-top:1px solid var(--line-soft);
+  padding:6px 12px;
+}
+.codeBar{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  background:var(--panel-alt);
+  border-bottom:1px solid var(--line-soft);
+  padding-right:12px;
+}
+.codeTab{
+  display:inline-flex;
+  align-items:center;
+  gap:7px;
+  padding:6px 12px;
+  font:700 11px/1 ui-monospace,Menlo,Consolas,monospace;
+  text-transform:uppercase;
+  letter-spacing:.05em;
+  background:var(--accent);
+  color:var(--accent-ink);
+  border-right:1px solid var(--line);
+  transition:background-color 1.2s ease,color .6s ease;
+}
+.codeMeta{
+  font:600 11px/1 ui-monospace,Menlo,Consolas,monospace;
+  color:var(--muted);
+}
+#src{
+  flex:1 0 auto;
+  height:434px;
+  min-height:300px;
+  padding:14px 16px;
+  font-size:13px;
+  line-height:1.58;
+}
+#min{height:220px;min-height:220px;flex:1 0 auto}
+#hex{height:108px}
+
+/* Pill Actions & Selectors */
+button,select{
+  font:600 12px/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  text-transform:uppercase;
+  letter-spacing:.04em;
+  padding:9px 16px;
+  border-radius:999px;
+  border:1px solid var(--line);
+  background:var(--panel);
+  color:var(--text);
+  cursor:pointer;
+  transition:background .12s ease,transform .08s ease;
+}
+button:hover:not(:disabled),select:hover{background:var(--panel-alt)}
+button:active:not(:disabled){transform:translateY(1px)}
+button.primary{
+  background:var(--pri-bg);
+  color:var(--pri-ink);
+  transition:background-color 1.2s ease,color .6s ease;
+}
+button.primary:hover:not(:disabled){
+  background:var(--pri-bg);
+  opacity:.9;
+}
+button:disabled{opacity:.38;cursor:not-allowed}
+select{padding:7px 12px;text-transform:none}
+input[type="range"]{accent-color:var(--accent);cursor:pointer}
+
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:12px 0 0}
+label{
+  display:flex;
+  gap:8px;
+  align-items:center;
+  font:600 12px/1 ui-monospace,Menlo,Consolas,monospace;
+  text-transform:uppercase;
+  letter-spacing:.04em;
+  color:var(--muted);
+}
+label select{color:var(--text);font-weight:700}
+
+/* Live Preview Card */
+.pvHead{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:4px}
+.pvHead h2{margin:0}
+.pvOri{
+  display:inline-flex;
+  border:1px solid var(--line);
+  border-radius:999px;
+  background:var(--panel-alt);
+  padding:2px;
+  gap:2px;
+}
+.pvOri button{
+  border:0;
+  border-radius:999px;
+  padding:5px 11px;
+  font-size:11px;
+  background:transparent;
+  color:var(--muted);
+}
+.pvOri button:hover{background:transparent;color:var(--text)}
+.pvOri button.on{
+  background:var(--pri-bg);
+  color:var(--pri-ink);
+  transition:background-color 1.2s ease,color .6s ease;
+}
+
+.pvStage{
+  flex:1;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  background-color:var(--panel-alt);
+  background-image:radial-gradient(var(--panel-dot) 1px,transparent 1px);
+  background-size:12px 12px;
+  border:1px solid var(--line);
+  padding:10px;
+}
+#pv{
+  width:100%;
+  height:560px;
+  border:1px solid var(--line);
+  background:var(--bg);
+  transition:height .2s;
+}
+main.land #pv{height:380px}
+main:not(.land) #pv{display:block;max-width:348px;margin:0 auto}
+
+/* Connected Architectural Deck (Steps 2 & 3) */
+.splitDeck{
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  border:1px solid var(--line);
+  background:var(--panel);
+  margin-bottom:18px;
+}
+.splitDeck>.card{
+  border:0;
+  margin:0;
+  display:flex;
+  flex-direction:column;
+}
+.splitDeck>.card:first-child{border-right:1px solid var(--line)}
+.packPane{
+  background-color:var(--panel-alt);
+  background-image:radial-gradient(var(--panel-dot) 1px,transparent 1px);
+  background-size:14px 14px;
+}
+@media (max-width:960px){
+  .splitDeck{grid-template-columns:1fr}
+  .splitDeck>.card:first-child{border-right:0;border-bottom:1px solid var(--line)}
+}
+
+/* Stats & Meter */
+table{border-collapse:collapse;width:100%;margin-bottom:6px;background:var(--panel);border:1px solid var(--line-soft)}
+td{padding:7px 12px;border-bottom:1px solid var(--line-soft);font-size:13px}
+tr:last-child td{border-bottom:0}
+td:first-child{color:var(--muted)}
+tr:last-child td:first-child{color:var(--text);font-weight:700}
+td:last-child{
+  text-align:right;
+  font:700 13px ui-monospace,Menlo,Consolas,monospace;
+  font-variant-numeric:tabular-nums;
+}
+.meter{
+  height:12px;
+  background:var(--panel);
+  border:1px solid var(--line);
+  overflow:hidden;
+  margin:12px 0 6px;
+}
+.meter i{display:block;height:100%;width:0;background:var(--ok);transition:width .2s}
+.ok{color:var(--ok);font-weight:600}
+.warn{color:var(--warn);font-weight:600}
+.bad{color:var(--bad);font-weight:600}
+
+/* QR Studio (Step 4) */
+.qrStudio{
+  display:grid;
+  grid-template-columns:minmax(0,1fr) 340px;
+  gap:20px;
+  align-items:stretch;
+}
+@media (max-width:960px){.qrStudio{grid-template-columns:1fr}}
+.qrControls{display:flex;flex-direction:column;justify-content:space-between}
+.qrOutput{
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  min-height:240px;
+  padding:20px;
+  border:1px solid var(--line);
+  background-color:var(--panel-alt);
+  background-image:radial-gradient(var(--panel-dot) 1px,transparent 1px);
+  background-size:12px 12px;
+  text-align:center;
+}
+#qr{
+  display:none;
+  margin:0 auto 12px;
+  max-width:100%;
+  image-rendering:pixelated;
+  border:1px solid var(--line);
+  background:#fff;
+}
+#qrInfo{margin:0}
+#check{margin-top:8px;font-size:13px}
+details summary{cursor:pointer;font-weight:600}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <span class="logo">
+      <svg class="logoWord" width="156" height="19" viewBox="0 0 41 5" shape-rendering="crispEdges" role="img" aria-label="SCANPLAY">
+        <path fill="currentColor" d="M0 0h4v1H0zM0 1h1v1H0zM0 2h4v1H0zM3 3h1v1H3zM0 4h4v1H0z M5 0h4v1H5zM5 1h1v3H5zM5 4h4v1H5z M11 0h2v1h-2zM10 1h1v4h-1zM13 1h1v4h-1zM11 2h2v1h-2z M15 0h1v5h-1zM16 1h1v1h-1zM17 2h1v1h-1zM18 3h1v1h-1zM19 0h1v5h-1z M21 0h4v1h-4zM21 1h1v4h-1zM24 1h1v1h-1zM21 2h4v1h-4z M26 0h1v5h-1zM26 4h4v1h-4z M32 0h2v1h-2zM31 1h1v4h-1zM34 1h1v4h-1zM32 2h2v1h-2z M36 0h1v1h-1zM40 0h1v1h-1zM37 1h1v1h-1zM39 1h1v1h-1zM38 2h1v3h-1z"/>
+      </svg>
+    </span>
+    <span class="tagline">Code &middot; Play &middot; Pack into QR</span>
+  </div>
+
+  <div style="display:flex;align-items:center;gap:10px">
+    <a href="showcasedemo.html" style="display:inline-flex;align-items:center;padding:7px 14px;border:1px solid var(--line);border-radius:999px;background:var(--panel);color:var(--text);text-decoration:none;font:700 11px/1 ui-monospace,Menlo,Consolas,monospace;text-transform:uppercase;letter-spacing:.05em">Demo &rarr;</a>
+  
+  </div>
+
+  <div class="hdrGame">
+    <span class="hdrAnim" id="hdrAnim" role="button" tabindex="0" aria-pressed="false" title="Click to pause animation">
+      <svg width="336" height="42" viewBox="0 0 112 14" shape-rendering="crispEdges" aria-hidden="true">
+        <!-- Pixel gamer holding gamepad -->
+        <g class="gmBody" fill="currentColor">
+          <path d="M5 2h4v1H5z M4 3h7v1H4z M5 4h3v2H5z M9 4h1v2H9z M8 5h1v1H8z M5 6h4v4H5z M9 7h2v1H9z"/>
+          <path class="gmPad" d="M11 6h4v2h-4z M12 5h1v1h-1z"/>
+        </g>
+        <path fill="currentColor" d="M5 10h2v3H5z M8 10h2v3H8z M2 13h16v1H2z"/>
+        <!-- Mini arcade court -->
+        <path fill="currentColor" d="M24 1h86v1H24z M24 12h86v1H24z M24 1h1v12H24z M109 1h1v12H109z"/>
+        <path fill="currentColor" opacity=".35" d="M67 3h1v1h-1z M67 5h1v1h-1z M67 7h1v1h-1z M67 9h1v1h-1z"/>
+        <rect class="gmPadL" x="27" y="2" width="2" height="4" fill="currentColor"/>
+        <rect class="gmPadR" x="105" y="2" width="2" height="4" fill="currentColor"/>
+        <rect class="gmBall" x="29" y="2" width="2" height="2" fill="currentColor"/>
+      </svg>
+    </span>
+  </div>
+
+  <div class="uiThemeToggle" role="group" aria-label="Editor theme">
+    <button type="button" id="uiLight">Light</button>
+    <button type="button" id="uiDark">Dark</button>
+  </div>
+</header>
+
+
+<!-- this br is useful makers needed to focus on game making the animation and header color change not effect the focus -->
+<br>
+<br>
+<br>
+<br>
+
+<main>
+<div>
+  <div class="card">
+    <h2>1 · Your game code</h2>
+    <p class="hint">Write <code>update=()=>{...}</code> directly—no <code>init({...})</code> needed. Use <code>C="jabp"</code> for controls, <code>T="y"</code>/<code>"n"</code> for touch, read <code>pad</code>, and call <code>Q(n)</code>.</p>
+    <div class="codeStack">
+      <textarea id="frameTop" readonly spellcheck="false"></textarea>
+      <div class="codeBar">
+        <span class="codeTab">game code</span>
+        <span class="codeMeta">frame.html wrapper</span>
+      </div>
+      <textarea id="src" spellcheck="false"></textarea>
+      <textarea id="frameBottom" readonly spellcheck="false"></textarea>
+    </div>
+    <div class="row">
+      <button id="example">Load example</button>
+      <button id="copyAll">Copy full code (for LLM)</button>
+    </div>
+  </div>
+</div>
+
+<div>
+  <div class="card">
+    <div class="pvHead">
+      <h2>SCANPLAY Preview</h2>
+      <div class="pvOri">
+        <button type="button" id="oriP" class="on">Portrait</button>
+        <button type="button" id="oriL">Landscape</button>
+      </div>
+    </div>
+    <p class="hint">Sandboxed frame matching the SCANPLAY app (offline).</p>
+    <div class="pvStage">
+      <iframe id="pv" sandbox="allow-scripts allow-same-origin"></iframe>
+    </div>
+    <div class="row" style="justify-content:space-between">
+      <label>Theme <select id="pvTheme"><option>dark</option><option>light</option></select></label>
+      <button id="rerun">Restart</button>
+    </div>
+  </div>
+</div>
+</main>
+
+<main class="subMain">
+  <div class="splitDeck">
+    <div class="card">
+      <h2>2 · Minified with Terser</h2>
+      <p class="hint">Automatically stripped &amp; compressed JS ready for packing.</p>
+      <textarea id="min" readonly spellcheck="false"></textarea>
+    </div>
+
+    <div class="card packPane">
+      <h2>3 · Packed payload (Brotli + 4-byte header)</h2>
+      <table>
+        <tr><td>Your code</td><td id="sRaw">–</td></tr>
+        <tr><td>After Terser</td><td id="sMin">–</td></tr>
+        <tr><td>After Brotli</td><td id="sBr">–</td></tr>
+        <tr><td><b>Whole payload (QR bytes)</b></td><td id="sAll"><b>–</b></td></tr>
+      </table>
+      <div class="meter"><i id="fill"></i></div>
+      <div id="verdict" class="hint"></div>
+      <textarea id="hex" readonly spellcheck="false"></textarea>
+      <div class="row"><button id="copyHex">Copy payload (hex)</button></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="qrStudio">
+      <div class="qrControls">
+        <div>
+          <h2>4 · QR code</h2>
+          <p class="hint">Stored as raw bytes in byte mode, never as text or base64.</p>
+          <div class="row">
+            <label>Error correction
+              <select id="ecc"><option>L</option><option>M</option><option>Q</option><option>H</option></select>
+            </label>
+            <input type="file" id="bgFile" accept="image/*" hidden>
+            <button type="button" id="bgPick">Background image</button>
+            <button type="button" id="bgClear" style="display:none">Clear BG</button>
+          </div>
+          <div class="row">
+            <label id="bgOpts" style="display:none">Style
+              <select id="bgMode"><option value="dots">Dots (photo)</option><option value="soft">Soft (watermark)</option></select>
+            </label>
+            <label id="bgAlphaWrap" style="display:none">Strength
+              <input type="range" id="bgAlpha" min="10" max="100" value="75">
+            </label>
+          </div>
+        </div>
+        <div class="row">
+          <button class="primary" id="genQr">Generate QR</button>
+          <button id="png" disabled>Download PNG</button>
+          <button id="svg" disabled>Download SVG</button>
+        </div>
+      </div>
+
+      <div class="qrOutput">
+        <canvas id="qr"></canvas>
+        <div id="qrInfo" class="hint"></div>
+        <div id="check"></div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/terser@5.31.6/dist/bundle.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
+<script type="module">
+// Independent Maker UI theme + automatic under-the-hood accent cycling
+const syncUiTheme = t => {
+  document.documentElement.setAttribute('data-ui-theme', t);
+  document.querySelector('#uiLight').classList.toggle('on', t === 'light');
+  document.querySelector('#uiDark').classList.toggle('on', t === 'dark');
+};
+const pickUiTheme = t => {
+  syncUiTheme(t);
+  try { localStorage.setItem('scanplay.maker.theme', t); } catch (e) {}
+};
+syncUiTheme(document.documentElement.getAttribute('data-ui-theme') || 'light');
+document.querySelector('#uiLight').onclick = () => pickUiTheme('light');
+document.querySelector('#uiDark').onclick = () => pickUiTheme('dark');
+
+const ACCENTS = ['orange', 'gold', 'red', 'mint'];
+let accIdx = 0;
+setInterval(() => {
+  accIdx = (accIdx + 1) % ACCENTS.length;
+  document.documentElement.setAttribute('data-ui-accent', ACCENTS[accIdx]);
+}, 6000);
+
+// Click header animation to pause / resume
+const hdrAnim = document.querySelector('#hdrAnim');
+const syncHdrAnim = paused => {
+  hdrAnim.classList.toggle('paused', paused);
+  hdrAnim.setAttribute('aria-pressed', String(paused));
+  hdrAnim.title = paused ? 'Animation paused — click to resume' : 'Click to pause animation';
+  try { localStorage.setItem('scanplay.maker.animPaused', paused ? '1' : '0'); } catch (e) {}
+};
+try { syncHdrAnim(localStorage.getItem('scanplay.maker.animPaused') === '1'); } catch (e) {}
+hdrAnim.onclick = () => syncHdrAnim(!hdrAnim.classList.contains('paused'));
+hdrAnim.onkeydown = e => {
+  if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); hdrAnim.click(); }
+};
+
+const $ = s => document.querySelector(s);
+const TARGET = 1000, WARN_LIMIT = 1450;
+const ECC_MAX = { L: 2953, M: 2331, Q: 1663, H: 1273 };
+
+function updateMeter() {
+  const ecc = $('#ecc').value;
+  const hard = ECC_MAX[ecc];
+  const fill = $('#fill');
+  if (!payload) {
+    fill.style.width = '0%';
+    fill.style.background = 'var(--bad)';
+    $('#verdict').className = 'hint bad';
+    $('#verdict').textContent = 'Cannot pack code: fix the error above.';
+    return;
+  }
+  const len = payload.length;
+  fill.style.width = Math.min(100, len / hard * 100) + '%';
+  const level = len > hard ? 'bad' : len > TARGET ? 'warn' : 'ok';
+  fill.style.background = `var(--${level})`;
+  $('#verdict').className = 'hint ' + level;
+  $('#verdict').textContent =
+    level === 'bad'
+      ? `Too big: QR code generation not possible (${len} B exceeds ${hard} B limit for ECC ${ecc}). ${ecc === 'L' ? 'Shrink your code.' : 'Lower ECC to L or shrink your code.'}`
+      : len > WARN_LIMIT
+      ? `Warning: ${len} / ${hard} B is over ${WARN_LIMIT} B. Very dense & hard to scan — try to keep under ${TARGET}–${WARN_LIMIT} B, avoid background dots, and print large.`
+      : level === 'warn'
+      ? `Fits QR (${len} / ${hard} B), but over the ${TARGET} B target. Try to keep under ${TARGET} B for faster scanning.`
+      : `Within the ${TARGET} B target (${len} / ${hard} B — scans fast & reliably).`;
+}
+
+function clearQr() {
+  qr = null;
+  const c = $('#qr');
+  c.width = c.height = 1;
+  c.style.display = 'none';
+  $('#png').disabled = $('#svg').disabled = true;
+  $('#check').textContent = '';
+
+  const ecc = $('#ecc').value;
+  const hard = ECC_MAX[ecc];
+  if (!payload) {
+    $('#qrInfo').className = 'hint bad';
+    $('#qrInfo').textContent = 'QR code generation not possible: fix the error in your code first.';
+  } else if (payload.length > hard) {
+    $('#qrInfo').className = 'hint bad';
+    $('#qrInfo').textContent = `Too big: QR code generation not possible (${payload.length} B exceeds ${hard} B limit for ECC ${ecc}).`;
+  } else {
+    $('#qrInfo').className = 'hint';
+    $('#qrInfo').textContent = `Ready (${payload.length} B). Click "Generate QR" to build the QR code.`;
+  }
+}
+const LIBS = {
+  'lib/sounds-some-sounds.js': 'https://unpkg.com/sounds-some-sounds@3.1.1/build/index.js',
+  'lib/bundle.js': 'https://unpkg.com/crisp-game-lib@1.5.0/docs/bundle.js',
+  'lib/littlejs.js': 'https://unpkg.com/littlejsengine@1.31.0/dist/littlejs.release.js',
+};
+const EXAMPLE = `C="jp";T="n"
+title="DODGE"
+description="Slide to dodge"
+options={seed:3}
+update=()=>{
+  if(!ticks){x=50;e=[]}
+  x=clamp(x+pad.x*2,4,96)
+  if(pad.drag)x=clamp(pad.drag.x,4,96)
+  if(ticks%30==0)e.push(vec(rnd(5,95),0))
+  color("black");box(x,90,7)
+  color("red")
+  remove(e,p=>{
+    p.y+=1+difficulty*.5
+    if(box(p,5).isColliding.rect.black){play("explosion");Q(5);end()}
+    return p.y>105
+  })
+  if(ticks%60==59)score++
+}
+var x,e`;
+
+let template = '', brotli = null, payload = null, qr = null, timer = 0, bgImg = null, bgUrl = '';
+
+const safeScript = s => s.replace(/<\/(script)/gi, '<\\/$1').replace(/<!--/g, '<\\!--');
+const ctlByte = () => 0;
+const bytesOf = s => new TextEncoder().encode(s).length;
+
+function pageFor(src, preview) {
+  const nonce = Math.random().toString(16).slice(2) + Date.now().toString(16);
+  const csp = `default-src 'none'; script-src https://unpkg.com 'nonce-${nonce}' 'unsafe-eval'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; connect-src 'none'; base-uri 'none'; form-action 'none'`;
+  const cfg = JSON.stringify({ mode: 0, a: false, b: false, saved: null, dark: $('#pvTheme').value === 'dark', dev: true });
+  let page = template
+    .replace('{{THEME}}', () => $('#pvTheme').value)
+    .replace('{{CSP}}', () => csp)
+    .replaceAll('{{NONCE}}', () => nonce)
+    .replace('{{CFG}}', () => cfg)
+    .replace('{{GAME}}', () => safeScript(src));
+  for (const [local, cdn] of Object.entries(LIBS)) page = page.replaceAll(`src="${local}"`, `src="${cdn}"`);
+  return page;
+}
+
+function preview() { $('#pv').srcdoc = pageFor($('#src').value, true); }
+
+async function pack() {
+  payload = null;
+  const raw = $('#src').value;
+  $('#sRaw').textContent = bytesOf(raw) + ' B';
+  let min;
+  try {
+    const r = await Terser.minify(raw, { compress: { passes: 2 }, mangle: true, format: { comments: false } });
+    min = r.code;
+  } catch (e) {
+    $('#min').value = 'Terser error: ' + e.message;
+    $('#sMin').textContent = $('#sBr').textContent = '–';
+    $('#sAll').innerHTML = '<b>–</b>';
+    $('#hex').value = '';
+    updateMeter();
+    clearQr();
+    return;
+  }
+  $('#min').value = min;
+  const bytes = new TextEncoder().encode(min);
+  $('#sMin').textContent = bytes.length + ' B';
+
+  const br = brotli.compress(bytes, { quality: 11 });
+  $('#sBr').textContent = br.length + ' B';
+  payload = new Uint8Array(4 + br.length);
+  payload.set([0x51, 0x41, 1, ctlByte()]);          // "QA", version 1, controls
+  payload.set(br, 4);
+  $('#sAll').innerHTML = `<b>${payload.length} B</b>`;
+  $('#hex').value = Array.from(payload, b => b.toString(16).padStart(2, '0')).join(' ');
+
+  updateMeter();
+
+  // prove that the packed data unpacks to the same code
+  const back = new TextDecoder().decode(brotli.decompress(br));
+  if (back !== min) {
+    payload = null;
+    $('#fill').style.background = 'var(--bad)';
+    $('#verdict').textContent = 'Round trip failed. Do not print this code.';
+    $('#verdict').className = 'hint bad';
+  }
+
+  clearQr();
+}
+
+function drawQr() {
+  const c = $('#qr'), ctx = c.getContext('2d');
+  const ecc = $('#ecc').value, hard = ECC_MAX[ecc];
+  $('#check').textContent = '';
+  if (!payload || payload.length > hard) { clearQr(); return; }
+  const bin = Array.from(payload, b => String.fromCharCode(b)).join('');   // one char per byte (0-255)
+  try {
+    qr = qrcode(0, ecc);
+    qr.addData(bin, 'Byte');
+    qr.make();
+  } catch (e) {
+    qr = null;
+    c.width = c.height = 1;
+    c.style.display = 'none';
+    $('#png').disabled = $('#svg').disabled = true;
+    $('#qrInfo').className = 'hint bad';
+    $('#qrInfo').textContent = 'Too big: QR code generation not possible (' + e.message + ').';
+    return;
+  }
+  c.style.display = 'block';
+  $('#png').disabled = $('#svg').disabled = false;
+  $('#qrInfo').className = 'hint';
+
+  const n = qr.getModuleCount(), quiet = 4, scale = 8, size = (n + quiet * 2) * scale;
+  const qx = quiet * scale, qs = n * scale, mode = $('#bgMode').value, op = +$('#bgAlpha').value / 100;
+  c.width = c.height = size;
+  ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, size, size);
+  if (bgImg) {
+    const s = Math.max(qs / bgImg.width, qs / bgImg.height), dw = bgImg.width * s, dh = bgImg.height * s;
+    ctx.save();
+    ctx.beginPath(); ctx.rect(qx, qx, qs, qs); ctx.clip();
+    ctx.globalAlpha = op;
+    ctx.drawImage(bgImg, qx + (qs - dw) / 2, qx + (qs - dh) / 2, dw, dh);
+    ctx.restore();
+  }
+  const dots = bgImg && mode === 'dots';
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+    const dark = qr.isDark(y, x);
+    if (!dots) {
+      if (dark) { ctx.fillStyle = '#000'; ctx.fillRect(qx + x * scale, qx + y * scale, scale, scale); }
+    } else {
+      const fixed = (x < 8 && y < 8) || (x >= n - 8 && y < 8) || (x < 8 && y >= n - 8) || x === 6 || y === 6;
+      ctx.fillStyle = dark ? '#000' : '#fff';
+      if (fixed) ctx.fillRect(qx + x * scale, qx + y * scale, scale, scale);
+      else ctx.fillRect(qx + x * scale + 2, qx + y * scale + 2, 4, 4);
+    }
+  }
+  $('#qrInfo').textContent = `${n} × ${n} modules. Print at least ${Math.ceil((n + 8) * 0.4 / 10 * 10) / 10} cm wide at 0.4 mm per module, and test on real phones.`;
+
+  // read the picture back with an independent decoder
+  const res = jsQR(ctx.getImageData(0, 0, size, size).data, size, size);
+  const same = res && res.binaryData && res.binaryData.length === payload.length && res.binaryData.every((b, i) => b === payload[i]);
+  $('#check').innerHTML = same ? '<span class="ok">Scan test passed: bytes read back identical</span>'
+    : '<span class="warn">Could not read it back here. Test with the app before printing.</span>';
+}
+
+function download(name, blob) {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+$('#genQr').onclick = () => {
+  if (!payload) {
+    clearQr();
+    alert('Cannot generate QR: fix the error in your code first.');
+    return;
+  }
+  const ecc = $('#ecc').value, hard = ECC_MAX[ecc];
+  if (payload.length > hard) {
+    clearQr();
+    alert(`Too big (${payload.length} B): QR code generation is not possible for ECC ${ecc} (max ${hard} B).\n\nLower Error Correction to L or shrink your code.`);
+    return;
+  }
+  if (payload.length > WARN_LIMIT) {
+    const ok = confirm(
+      `Warning: Very large QR payload (${payload.length} B)!\n\n` +
+      `Try to keep your game under ${TARGET} B (or ${WARN_LIMIT} B max). Above ${WARN_LIMIT} B the QR grid becomes very dense and hard to scan on phones.\n\n` +
+      `• Avoid background images / "Dots" style\n` +
+      `• Print larger and test on real phones\n\n` +
+      `Generate QR code anyway?`
+    );
+    if (!ok) return;
+  } else if (payload.length > TARGET) {
+    const ok = confirm(
+      `Notice: QR payload is ${payload.length} B (over the ${TARGET} B target).\n\n` +
+      `Try to keep it under ${TARGET}–${WARN_LIMIT} B for fast, reliable scanning.\n\n` +
+      `Generate QR code anyway?`
+    );
+    if (!ok) return;
+  }
+  drawQr();
+};
+$('#png').onclick = () => qr && $('#qr').toBlob(b => b && download('scanplaygame.png', b));
+$('#svg').onclick = () => {
+  if (!qr) return;
+  const n = qr.getModuleCount(), q = 4, t = n + q * 2, dots = bgImg && $('#bgMode').value === 'dots', op = +$('#bgAlpha').value / 100;
+  let dDark = '', dLight = '';
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+    const dark = qr.isDark(y, x);
+    if (!dots) {
+      if (dark) dDark += `M${x + q} ${y + q}h1v1h-1z`;
+    } else {
+      const fixed = (x < 8 && y < 8) || (x >= n - 8 && y < 8) || (x < 8 && y >= n - 8) || x === 6 || y === 6;
+      const seg = fixed ? `M${x + q} ${y + q}h1v1h-1z` : `M${x + q + .25} ${y + q + .25}h.5v.5h-.5z`;
+      if (dark) dDark += seg; else dLight += seg;
+    }
+  }
+  const bgTag = bgImg ? `<image href="${bgUrl}" x="${q}" y="${q}" width="${n}" height="${n}" opacity="${op}" preserveAspectRatio="xMidYMid slice"/>` : '';
+  const lightTag = dLight ? `<path fill="#fff" d="${dLight}"/>` : '';
+  download('scanplaygame.svg', new Blob([`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${t} ${t}" shape-rendering="crispEdges"><rect width="${t}" height="${t}" fill="#fff"/>${bgTag}${lightTag}<path fill="#000" d="${dDark}"/></svg>`], { type: 'image/svg+xml' }));
+};
+$('#copyHex').onclick = () => navigator.clipboard.writeText($('#hex').value);
+$('#ecc').onchange = () => {
+  updateMeter();
+  if (!payload || payload.length > ECC_MAX[$('#ecc').value]) clearQr();
+  else if (qr) drawQr();
+};
+const syncBgUi = () => {
+  const on = !!bgImg;
+  $('#bgClear').style.display = $('#bgOpts').style.display = $('#bgAlphaWrap').style.display = on ? '' : 'none';
+};
+$('#bgPick').onclick = () => $('#bgFile').click();
+$('#bgFile').onchange = e => {
+  const f = e.target.files[0]; if (!f) return;
+  const r = new FileReader();
+  r.onload = () => {
+    const img = new Image();
+    img.onload = () => { bgImg = img; bgUrl = r.result; syncBgUi(); if (qr) drawQr(); };
+    img.src = r.result;
+  };
+  r.readAsDataURL(f);
+};
+$('#bgClear').onclick = () => { bgImg = null; bgUrl = ''; $('#bgFile').value = ''; syncBgUi(); if (qr) drawQr(); };
+$('#bgMode').onchange = () => { $('#bgAlpha').value = $('#bgMode').value === 'dots' ? 75 : 30; if (qr) drawQr(); };
+$('#bgAlpha').oninput = () => { if (qr) drawQr(); };
+$('#example').onclick = () => { $('#src').value = EXAMPLE; refresh(); };
+$('#copyAll').onclick = () => {
+  const full = $('#frameTop').value + $('#src').value + $('#frameBottom').value;
+  navigator.clipboard.writeText(full);
+};
+$('#rerun').onclick = preview;
+$('#pvTheme').onchange = preview;
+const setOri = land => {
+  document.querySelector('main').classList.toggle('land', land);
+  $('#oriP').classList.toggle('on', !land);
+  $('#oriL').classList.toggle('on', land);
+};
+$('#oriP').onclick = () => setOri(false);
+$('#oriL').onclick = () => setOri(true);
+
+function refresh() { clearTimeout(timer); timer = setTimeout(() => { preview(); pack(); }, 600); }
+$('#src').addEventListener('input', refresh);
+
+try {
+  const r = await fetch('frame.html'); if (!r.ok) throw new Error(r.status);
+  template = await r.text();
+  const parts = template.split('{{GAME}}');
+  $('#frameTop').value = parts[0] || '';
+  $('#frameBottom').value = parts[1] || '';
+  $('#frameTop').scrollTop = $('#frameTop').scrollHeight;
+} catch (e) {
+  $('#frameTop').value = 'Could not load frame.html. Put it next to this file and open the page through a web server.';
+  $('#frameBottom').value = '';
+  throw e;
+}
+brotli = await import('https://unpkg.com/brotli-wasm@3.0.0/index.web.js?module').then(m => m.default);
+$('#src').value = EXAMPLE;
+preview();
+pack();
+</script>
+</body>
+</html>

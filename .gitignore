@@ -1,0 +1,21 @@
+# Gradle & Kotlin
+.gradle/
+.kotlin/
+build/
+
+# Android Studio / IntelliJ
+*.iml
+.idea/
+captures/
+
+# Local & Native configuration
+local.properties
+.externalNativeBuild/
+.cxx/
+
+# OS generated files
+.DS_Store
+Thumbs.db
+
+# Custom ignored folders
+fullcode/
