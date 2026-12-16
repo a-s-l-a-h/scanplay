@@ -4,7 +4,6 @@ on:
   push:
     branches:
       - main
-      - development
     paths:
       - 'makerPage/**'
       - '.github/workflows/pages.yml'
