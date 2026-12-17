@@ -39,7 +39,6 @@ Although both files share the same virtual gamepad, layout engine, and `pad`/`S`
 | **Engine script loading** | Uses `<template id="lib-c">` / `<template id="lib-l">` whose `lib/*.js` paths are rewritten to **unpkg CDN** URLs by `makerPage/index.html`. | Uses the same template paths (`lib/sounds-some-sounds.js`, `lib/bundle.js`, `lib/littlejs.js`), intercepted offline by `WebViewAssetLoader` from `assets/lib/` at `https://appassets.androidplatform.net/assets/lib/`. |
 | **`localStorage` fallback** | Includes `hash()` and `KEY` for `localStorage` persistence alongside the in-memory fallback. | `domStorageEnabled` is `false` in `WebViewPool.kt`; `hash()` and `KEY` are omitted because `ControlStore` handles per-card persistence natively. |
 | **Theme injection** | Reads `CFG.dark` and `{{THEME}}` from `makerPage/index.html`'s preview selector. | `GamePage.kt` also appends `;if(typeof options==='object'&&options)options.theme='...'` to force the app's light/dark theme (`frame.html` strips that line before checking `E="l"`). |
-
 | **Ready signal** | Not used. | Calls `window.ScanPlayHost.ready()` once the game (or its error message) is on screen. |
 | **Background colour** | Uses the CSS `--bg` values. | The app passes its theme background as `CFG.bg`, which overrides `--bg`. |
 
@@ -54,8 +53,8 @@ Although both files share the same virtual gamepad, layout engine, and `pad`/`S`
    - **CameraX + `zxing-cpp`** reads raw QR bytes from the camera or gallery photos.
    - **`Payload.kt`** validates the `"SP"` header and decompresses Brotli offline (`org.brotli:dec`).
    - **`GameRepository.kt`** saves each scanned card locally as `games/<hash>-<timestamp>.qr` with favorites support.
-   -    - **`GameActivity.kt`** opens a pre-warmed `WebView` (`WebViewPool.kt`), injects the game into `assets/frame.html` with a per-load CSP nonce, and plays completely offline.
-   - **`PlayReveal.kt`** shows the QR scan animation while the game loads underneath. When the page reports it is ready (`ScanPlayHost.ready()`), the game slides in from the right. `WebView` (`WebViewPool.kt`), injects the game into `assets/frame.html` with a per-load CSP nonce, and plays completely offline.
+   - **`GameActivity.kt`** opens a pre-warmed `WebView` (`WebViewPool.kt`), injects the game into `assets/frame.html` with a per-load CSP nonce, and plays completely offline.
+   - **`PlayReveal.kt`** shows the QR scan animation while the game loads underneath. When the page reports it is ready (`ScanPlayHost.ready()`), the game slides in from the right.
    - **`ShareSheet.kt`** lets you re-export any saved card as a custom styled QR PNG (with Dots/Watermark photo backgrounds and self-scan verification).
 
 ---
@@ -82,13 +81,13 @@ scanplay/
         │   └── lib/                # Bundled offline engines (bundle.js, littlejs.js, sounds-some-sounds.js)
         └── java/app/scanplay/
             ├── App.kt              # Initializes GameRepository, Settings, and preloads frame.html
-            ├── MainActivity.kt     # Compose root, gallery picker, ScanScreen, PlayReveal & ShareSheet
+            ├── MainActivity.kt     # Compose root, gallery picker, ScanScreen & ShareSheet
             ├── core/Payload.kt     # "SP" v1 header check + Brotli decompression + title extraction
             ├── data/               # GameRepository, ControlStore (SharedPreferences), Settings
             ├── game/               # GameActivity, GamePage (CSP + nonce builder), WebViewPool
             ├── qr/                 # QrMatrix (ZXing), QrArt (Dots/Watermark renderer), ShareHelper
             ├── scan/               # CameraGate, QrDecoder (zxing-cpp), ScanScreen
-            └── ui/                 # HomeScreen, PlayReveal, RevealBackground, ShareSheet, AboutDialog, Motion, ThemeMotion, Theme
+            └── ui/                 # HomeScreen, HeaderLogo, PlayReveal, RevealBackground, ShareSheet, AboutDialog, Motion, Theme
 ```
 
 ---
