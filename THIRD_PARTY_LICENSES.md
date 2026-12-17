@@ -49,7 +49,7 @@ SCANPLAY is licensed under the [MIT License](LICENSE), and incorporates or loads
 - **Website / Repository:** https://github.com/kazuhikoarase/qrcode-generator
 - **License:** MIT License
 - **Trademark Notice:** The word "QR Code" is a registered trademark of DENSO WAVE INCORPORATED (http://www.denso-wave.com/qrcode/faqpatent-e.html).
-- **Usage in SCANPLAY:** Encodes the raw binary `"QA"` payload into QR byte-mode matrices in `makerPage/index.html` and `makerPage/showcasedemo.html`.
+- **Usage in SCANPLAY:** Encodes the raw binary `"SP"` payload into QR byte-mode matrices in `makerPage/index.html` and `makerPage/showcasedemo.html`.
 
 ### jsQR (`1.4.0`)
 - **Author:** Cozmo Wolfe & contributors
