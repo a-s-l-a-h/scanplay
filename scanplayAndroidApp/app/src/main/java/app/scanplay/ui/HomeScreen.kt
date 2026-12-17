@@ -86,11 +86,15 @@ fun HomeScreen(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(Modifier.weight(1f)) {
+                    // Animated pixel logo (HeaderLogo.kt) instead of the plain text title.
+                    HeaderLogo()
+                    Spacer(Modifier.height(6.dp))
+                    // Smaller style, so the line stays neat under the logo.
                     Text(
-                        "SCANPLAY", fontSize = 28.sp, fontWeight = FontWeight.Black,
-                        color = MaterialTheme.colorScheme.onBackground,
+                        "Scan a SCANPLAY code. A game is inside.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    Text("Scan a SCANPLAY code. A game is inside.", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 // "?" button: opens the "What is SCANPLAY?" popup (text is in AboutDialog.kt).
                 IconButton({ showAbout = true }) {
