@@ -3,12 +3,14 @@ package app.scanplay.ui
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.dp
 import kotlin.math.PI
 import kotlin.math.cos
@@ -65,6 +67,13 @@ fun RevealBackground(seed: Int, accent: Color, sweep: () -> Float, exit: () -> F
         }
     }
 
+    // Switch glow & particles to bright white/gold on saturated backgrounds (like #FF4D4D).
+    val coloredBg = MaterialTheme.colorScheme.background.luminance() in 0.05f..0.65f
+    val glowColor = if (coloredBg) Color.White else WarpOrange
+    val p0 = if (coloredBg) Color.White else WarpOrange
+    val p1 = if (coloredBg) Color(0xFFFFE082) else WarpGold
+    val p2 = if (coloredBg) Color(0xFFFFD6D6) else accent
+
     // Keeps the pixels drifting. It does not control how long the reveal lasts.
     val time = rememberInfiniteTransition(label = "warp").animateFloat(
         0f, 1f, infiniteRepeatable(tween(DRIFT_MS, easing = LinearEasing)), label = "time"
@@ -82,10 +91,11 @@ fun RevealBackground(seed: Int, accent: Color, sweep: () -> Float, exit: () -> F
 
         // 1) Soft glow behind the QR. It grows while the code is being scanned.
         val glowRadius = 190.dp.toPx() + 90.dp.toPx() * s
+        val glowAlpha = (if (coloredBg) 0.14f + 0.16f * s else 0.08f + 0.10f * s) * (1f - e)
         drawCircle(
             Brush.radialGradient(
                 // (1f - e): the glow dims gently while the QR leaves.
-                listOf(WarpOrange.copy(alpha = (0.08f + 0.10f * s) * (1f - e)), Color.Transparent),
+                listOf(glowColor.copy(alpha = glowAlpha), Color.Transparent),
                 center = middle,
                 radius = glowRadius,
             ),
@@ -98,9 +108,9 @@ fun RevealBackground(seed: Int, accent: Color, sweep: () -> Float, exit: () -> F
             val travel = (p.start + t * p.speed) % 1f
             val distance = inner + travel * reach
             val color = when (p.colorIndex) {
-                0 -> WarpOrange
-                1 -> WarpGold
-                else -> accent
+                0 -> p0
+                1 -> p1
+                else -> p2
             }
             // New pixels fade in, so they do not appear suddenly.
             val alpha = (travel * 4f).coerceAtMost(1f) * 0.6f
