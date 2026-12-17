@@ -81,21 +81,13 @@ fun HomeScreen(
 
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         Column(Modifier.fillMaxSize().statusBarsPadding()) {
+            // Top row: logo and buttons only, so the buttons centre on the logo.
             Row(
                 Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Column(Modifier.weight(1f)) {
-                    // Animated pixel logo (HeaderLogo.kt) instead of the plain text title.
-                    HeaderLogo()
-                    Spacer(Modifier.height(6.dp))
-                    // Smaller style, so the line stays neat under the logo.
-                    Text(
-                        "Scan a SCANPLAY code. A game is inside.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
+                // Animated pixel logo (HeaderLogo.kt). weight(1f) pushes the buttons to the right.
+                HeaderLogo(Modifier.weight(1f))
                 // "?" button: opens the "What is SCANPLAY?" popup (text is in AboutDialog.kt).
                 IconButton({ showAbout = true }) {
                     Icon(
@@ -121,6 +113,14 @@ fun HomeScreen(
                     }
                 }
             }
+            // Subtitle sits below the row, so it does not shift the buttons down.
+            // It uses the same left padding as the logo.
+            Text(
+                "Scan a SCANPLAY code. A game is inside.",
+                Modifier.padding(start = 20.dp, end = 20.dp, top = 6.dp),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
 
             if (games.isEmpty()) EmptyState(Modifier.weight(1f))
             else LazyColumn(
