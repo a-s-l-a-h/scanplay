@@ -80,7 +80,17 @@
   --bad:#f87171;
 }
 
-*{box-sizing:border-box}
+*{
+  box-sizing:border-box;
+  user-select:none;
+  -webkit-user-select:none;
+  -webkit-touch-callout:none;
+  -webkit-tap-highlight-color:transparent;
+}
+textarea[readonly]{
+  caret-color:transparent;
+  cursor:default;
+}
 body{
   margin:0;
   background-color:var(--bg);
@@ -349,6 +359,9 @@ textarea::-webkit-scrollbar-track{background:transparent}
   padding:14px 16px;
   font-size:13px;
   line-height:1.58;
+  user-select:text;
+  -webkit-user-select:text;
+  -webkit-touch-callout:default;
 }
 #min{height:220px;min-height:220px;flex:1 0 auto}
 #hex{height:108px}
@@ -715,6 +728,48 @@ hdrAnim.onkeydown = e => {
 };
 
 const $ = s => document.querySelector(s);
+const srcEl = $('#src'), pvEl = $('#pv');
+const blurSrc = () => { if (document.activeElement === srcEl) srcEl.blur(); };
+document.querySelectorAll('textarea[readonly]').forEach(el => {
+  el.tabIndex = -1;
+  el.addEventListener('focus', () => el.blur());
+});
+let touchPt = null;
+document.addEventListener('pointerdown', e => {
+  if (e.target === srcEl || document.activeElement !== srcEl) { touchPt = null; return; }
+  if (e.pointerType === 'touch') touchPt = { x: e.clientX, y: e.clientY };
+  else blurSrc();
+}, true);
+document.addEventListener('pointerup', e => {
+  if (!touchPt) return;
+  const moved = Math.hypot(e.clientX - touchPt.x, e.clientY - touchPt.y);
+  touchPt = null;
+  if (e.target !== srcEl && document.activeElement === srcEl) {
+    if (moved <= 12) setTimeout(blurSrc, 0);
+    else blurSrc();
+  }
+}, true);
+document.addEventListener('pointercancel', () => { touchPt = null; }, true);
+window.addEventListener('scroll', () => {
+  if (document.activeElement !== srcEl) return;
+  const r = srcEl.getBoundingClientRect();
+  if (r.bottom < 0 || r.top > window.innerHeight) blurSrc();
+}, { passive: true });
+pvEl.addEventListener('load', () => {
+  try {
+    const doc = pvEl.contentDocument;
+    if (!doc) return;
+    doc.addEventListener('touchstart', blurSrc, { capture: true, passive: true });
+    doc.addEventListener('pointerdown', blurSrc, true);
+  } catch (e) {}
+});
+window.addEventListener('blur', blurSrc);
+document.addEventListener('selectstart', e => {
+  if (e.target !== srcEl) e.preventDefault();
+});
+document.addEventListener('copy', e => {
+  if (e.target !== srcEl) e.preventDefault();
+});
 const TARGET = 1000, WARN_LIMIT = 1450;
 const ECC_MAX = { L: 2953, M: 2331, Q: 1663, H: 1273 };
 
