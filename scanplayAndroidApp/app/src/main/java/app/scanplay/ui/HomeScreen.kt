@@ -119,7 +119,9 @@ fun HomeScreen(
                 "Scan a SCANPLAY code. A game is inside.",
                 Modifier.padding(start = 20.dp, end = 20.dp, top = 6.dp),
                 style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                // This text sits directly on the screen background (red in light theme),
+                // so use onBackground. The grey onSurfaceVariant is hard to read there.
+                color = MaterialTheme.colorScheme.onBackground,
             )
 
             if (games.isEmpty()) EmptyState(Modifier.weight(1f))
@@ -194,7 +196,8 @@ private fun LazyListScope.gameSection(
             label,
             Modifier.animateItem().padding(start = 4.dp),
             style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            // Drawn on the screen background, so it needs the stronger colour.
+            color = MaterialTheme.colorScheme.onBackground,
         )
     }
 
@@ -351,7 +354,8 @@ private fun EmptyState(modifier: Modifier) {
         )
         Text(
             "Scan your first SCANPLAY code.", textAlign = TextAlign.Center,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            // Drawn on the screen background, so it needs the stronger colour.
+            color = MaterialTheme.colorScheme.onBackground,
         )
     }
 }
