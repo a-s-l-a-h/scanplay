@@ -35,10 +35,13 @@ object GamePage {
             .replace(s) { "<\\/" + it.groupValues[1] }
             .replace("<!--", "<\\!--")
 
-    fun build(template: String, source: String, dark: Boolean, controls: String): String {
+    fun build(template: String, source: String, dark: Boolean, controls: String, background: Int): String {
         val n = nonce()
+        // Android colour (ARGB number) to CSS "#rrggbb". The alpha part is dropped.
+        val bgCss = "#%06x".format(background and 0xFFFFFF)
         val cfg = JSONObject().put("mode", 0).put("a", false).put("b", false)
-            .put("saved", JSONObject.NULL).put("dark", dark).put("controls", controls).toString()
+            .put("saved", JSONObject.NULL).put("dark", dark).put("controls", controls)
+            .put("bg", bgCss).toString()
         // The app decides the theme, even if the game asked for another one.
         val engineTheme = if (dark) "dark" else "simple"
         val themed = source + "\n;if(typeof options==='object'&&options)options.theme='$engineTheme';"

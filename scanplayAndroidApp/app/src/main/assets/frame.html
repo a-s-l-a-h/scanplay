@@ -141,14 +141,22 @@
 
 <script nonce="{{NONCE}}">
     window.__CFG={{CFG}};
+    /* Use the app's background colour. The CSS --bg values remain as a fallback. */
+    if(window.__CFG.bg)document.documentElement.style.setProperty('--bg',window.__CFG.bg);
     window.C='';window.T='y';window.E='';
     window.pad={x:0,y:0,a:0,b:0,ap:0,bp:0,tap:0,dbl:0,hold:0,two:0,swipe:0,drag:0,fingers:[]};
     window.Q=function(n){var c=document.querySelector(window.__little?'#stage':'canvas');if(c&&c.animate)c.animate([{translate:n+'px 0'},{translate:-n+'px 0'},{translate:'0 0'}],140)};
+    /* Tells the app (once) that something is on screen and can be shown. */
+    window.__ready=function(){
+      if(window.__readySent)return;
+      window.__readySent=true;
+      try{window.ScanPlayHost.ready()}catch(e){}
+    };
     window.__err=function(detail,stopped){
       console.warn(detail);
       window.__first=window.__first||detail;   /* the first error is usually the real cause */
       var cl=document.body.classList;
-      if(stopped)cl.add('failed');
+      if(stopped){cl.add('failed');window.__ready()}   /* show the error message right away */
       document.getElementById('err').textContent=(cl.contains('failed')?"This game couldn't start.":'Something went wrong in this game.')
         +'\nPlease restart it or update the app.'
         +(window.__CFG.dev?'\n\n'+window.__first:'');
@@ -649,6 +657,8 @@
       var tries=0;
       (function again(){if(fit())position();else if(++tries<600)requestAnimationFrame(again)})();
       show();
+      /* two frames: the first lets the engine draw, the second confirms it is painted */
+      requestAnimationFrame(function(){requestAnimationFrame(window.__ready)});
     }
     function runGame(){
       if(little&&typeof setCanvasFixedSize==='function')setCanvasFixedSize(vec2(720,720));

@@ -10,7 +10,8 @@ import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -21,18 +22,20 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.core.view.doOnLayout
 import androidx.webkit.WebViewAssetLoader
 import app.scanplay.App
 import app.scanplay.core.Parsed
 import app.scanplay.core.Payload
+import app.scanplay.ui.PlayReveal
 import app.scanplay.ui.ScanPlayTheme
 import app.scanplay.ui.isDark
 import java.io.ByteArrayInputStream
@@ -42,15 +45,26 @@ class GameActivity : ComponentActivity() {
     companion object {
         const val EXTRA_ID = "id"
         private const val TAG = "ScanPlay"   // filter logcat by this tag
+
+        /** true = let the scan line finish first. false = slide in as soon as the game is drawn. */
+        private const val WAIT_FOR_SCAN_SWEEP = true
+
+        /** How long the game takes to slide in from the right. */
+        private const val SLIDE_MS = 420
+
+        /** Safety net only: used if the page never reports that it is ready. */
+        private const val READY_FALLBACK_MS = 2000L
     }
 
     private var web: WebView? = null
     private lateinit var game: Parsed.Game
     private lateinit var template: String
     private var loadedDark: Boolean? = null
-    private var ready by mutableStateOf(false)
+    private var pageBg = 0   // the app's background colour, passed to frame.html
+    private var pageReady by mutableStateOf(false)   // true = the game is drawn on screen
     private var waitingSince = 0L
     private val handler = Handler(Looper.getMainLooper())
+    private val readyFallback = Runnable { pageReady = true }
 
     // The finished game page. The WebView asks for it on a background thread, so @Volatile.
     @Volatile
@@ -68,7 +82,7 @@ class GameActivity : ComponentActivity() {
         val app = application as App
         val entry = intent.getStringExtra(EXTRA_ID)?.let { app.repo.get(it) }
         val parsed = entry?.let { Payload.parse(it.payload) }
-        if (parsed !is Parsed.Game) { fail("This code is not a valid game"); return }
+        if (entry == null || parsed !is Parsed.Game) { fail("This code is not a valid game"); return }
         game = parsed
         // Already read in the background by App.onCreate, so this is normally instant.
         template = GamePage.template(this)
@@ -80,50 +94,85 @@ class GameActivity : ComponentActivity() {
                 val bg = MaterialTheme.colorScheme.background
                 val configuration = LocalConfiguration.current
                 val landscape = configuration.screenWidthDp > configuration.screenHeightDp
-                val fade by animateFloatAsState(if (ready) 1f else 0f, tween(280), label = "fade")
 
-                Column(Modifier.fillMaxSize().background(bg).safeDrawingPadding()) {
-                    if (!landscape) Row(
-                        Modifier.fillMaxWidth().height(56.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        IconButton({ finish() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") }
-                        Text(
-                            game.title, Modifier.weight(1f), maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onBackground,
-                        )
-                        IconButton({ load(dark) }) { Icon(Icons.Outlined.Refresh, "Restart") }
+                // The reveal is only for a fresh open, not when Android rebuilds the screen.
+                var revealVisible by remember { mutableStateOf(savedInstanceState == null) }
+                var scanDone by remember { mutableStateOf(false) }
+                val slide = remember { Animatable(0f) }   // 0 = QR reveal, 1 = game
+                // derivedStateOf: recompose only when this flips, not on every frame.
+                val sliding by remember { derivedStateOf { slide.value > 0f } }
+
+                val showGame = pageReady && (scanDone || !WAIT_FOR_SCAN_SWEEP)
+                LaunchedEffect(showGame) {
+                    if (showGame && revealVisible) {
+                        slide.animateTo(1f, tween(SLIDE_MS, easing = FastOutSlowInEasing))
+                        revealVisible = false   // remove the reveal once it is fully covered
                     }
-                    Box(Modifier.weight(1f).fillMaxWidth()) {
-                        AndroidView(
-                            // CHANGED: take the ready-made WebView from the pool, then add our clients.
-                            factory = {
-                                WebViewPool.take(this@GameActivity).also { view ->
-                                    attachClients(view)
-                                    web = view
-                                    view.onResume()   // activity onResume() ran before web existed, so resume here
-                                }
-                            },
-                            update = { view ->
-                                view.setBackgroundColor(bg.toArgb())
-                                // A theme change restarts the game in the new colours.
-                                if (loadedDark != dark) {
-                                    loadedDark = dark                 // claim now so recomposition can't schedule twice
-                                    view.doOnLayout { load(dark) }    // load only once the WebView has its real size
-                                }
-                            },
-                            modifier = Modifier.fillMaxSize().alpha(fade),
-                        )
-                        if (landscape) Row(Modifier.align(Alignment.TopEnd).padding(4.dp)) {
-                            FilledTonalIconButton({ finish() }, Modifier.size(34.dp)) {
-                                Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", Modifier.size(18.dp))
+                }
+
+                Box(Modifier.fillMaxSize().background(bg)) {
+                    // Game screen. While loading it sits UNDER the reveal (zIndex 0), in its
+                    // normal place. When sliding it moves ABOVE and comes in from the right.
+                    Column(
+                        Modifier
+                            .fillMaxSize()
+                            .zIndex(if (sliding) 1f else 0f)
+                            .graphicsLayer {
+                                translationX =
+                                    if (revealVisible && slide.value > 0f) (1f - slide.value) * size.width
+                                    else 0f
                             }
-                            FilledTonalIconButton({ load(dark) }, Modifier.size(34.dp)) {
-                                Icon(Icons.Outlined.Refresh, "Restart", Modifier.size(18.dp))
+                            .background(bg)
+                            .safeDrawingPadding()
+                    ) {
+                        if (!landscape) Row(
+                            Modifier.fillMaxWidth().height(56.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            IconButton({ finish() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") }
+                            Text(
+                                game.title, Modifier.weight(1f), maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.onBackground,
+                            )
+                            IconButton({ load(dark) }) { Icon(Icons.Outlined.Refresh, "Restart") }
+                        }
+                        Box(Modifier.weight(1f).fillMaxWidth()) {
+                            AndroidView(
+                                // CHANGED: take the ready-made WebView from the pool, then add our clients.
+                                factory = {
+                                    WebViewPool.take(this@GameActivity).also { view ->
+                                        attachClients(view)
+                                        web = view
+                                        view.onResume()   // activity onResume() ran before web existed, so resume here
+                                    }
+                                },
+                                update = { view ->
+                                    view.setBackgroundColor(bg.toArgb())
+                                    pageBg = bg.toArgb()   // must be set before load() builds the page
+                                    // A theme change restarts the game in the new colours.
+                                    if (loadedDark != dark) {
+                                        loadedDark = dark                 // claim now so recomposition can't schedule twice
+                                        view.doOnLayout { load(dark) }    // load only once the WebView has its real size
+                                    }
+                                },
+                                modifier = Modifier.fillMaxSize(),
+                            )
+                            if (landscape) Row(Modifier.align(Alignment.TopEnd).padding(4.dp)) {
+                                FilledTonalIconButton({ finish() }, Modifier.size(34.dp)) {
+                                    Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", Modifier.size(18.dp))
+                                }
+                                FilledTonalIconButton({ load(dark) }, Modifier.size(34.dp)) {
+                                    Icon(Icons.Outlined.Refresh, "Restart", Modifier.size(18.dp))
+                                }
                             }
                         }
+                    }
+
+                    // QR animation and its background, shown while the game loads.
+                    if (revealVisible) {
+                        PlayReveal(entry, exit = { slide.value }, onScanned = { scanDone = true })
                     }
                 }
             }
@@ -139,16 +188,36 @@ class GameActivity : ComponentActivity() {
         loadedDark = dark
         waitingSince = 0L
         val controls = ControlStore.get(this, intent.getStringExtra(EXTRA_ID)!!)
-        pageBytes = GamePage.build(template, game.source, dark, controls).toByteArray(Charsets.UTF_8)
+        pageBytes = GamePage.build(template, game.source, dark, controls, pageBg)
+            .toByteArray(Charsets.UTF_8)
         web?.loadUrl(GamePage.PAGE_URL)
     }
 
-    /** Clients are per-activity (they call fail() and set ready), so they are set after take(). */
+    /** Waits until the WebView has really painted the current page, then allows the slide. */
+    private fun showWhenDrawn(view: WebView) {
+        view.postVisualStateCallback(0L, object : WebView.VisualStateCallback() {
+            override fun onComplete(requestId: Long) {
+                pageReady = true
+            }
+        })
+    }
+
+    /** Clients are per-activity (they call fail() and set pageReady), so they are set after take(). */
     private fun attachClients(view: WebView) {
         val cardId = intent.getStringExtra(EXTRA_ID)!!
         view.addJavascriptInterface(object {
             @JavascriptInterface
             fun save(json: String) = ControlStore.put(applicationContext, cardId, json)
+
+            // frame.html calls this after the game (or its error message) is on screen.
+            // It arrives on a background thread, so switch to the main thread.
+            @JavascriptInterface
+            fun ready() {
+                runOnUiThread {
+                    // Skip if the player already left and this WebView was destroyed.
+                    if (!isDestroyed && web === view) showWhenDrawn(view)
+                }
+            }
         }, "ScanPlayHost")
         view.webViewClient = object : WebViewClient() {
             override fun shouldInterceptRequest(v: WebView, r: WebResourceRequest): WebResourceResponse {
@@ -178,7 +247,8 @@ class GameActivity : ComponentActivity() {
 
             override fun onPageFinished(v: WebView, url: String) {
                 // The pooled WebView first shows about:blank; only our game page counts.
-                if (url == GamePage.PAGE_URL) ready = true
+                // Normally ScanPlayHost.ready() shows the game. This is only the safety net.
+                if (url == GamePage.PAGE_URL) handler.postDelayed(readyFallback, READY_FALLBACK_MS)
             }
 
             // Show the REAL reason in logcat if the page ever fails (filter by tag "ScanPlay").
@@ -249,6 +319,7 @@ class GameActivity : ComponentActivity() {
 
     override fun onDestroy() {
         handler.removeCallbacks(ping)
+        handler.removeCallbacks(readyFallback)
         // CHANGED: let the pool know first, so the WebView no longer points at this activity.
         web?.let { WebViewPool.release(it); it.destroy() }
         web = null

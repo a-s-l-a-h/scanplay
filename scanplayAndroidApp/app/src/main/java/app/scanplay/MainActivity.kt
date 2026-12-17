@@ -28,7 +28,6 @@ import app.scanplay.scan.ScanScreen
 import app.scanplay.scan.rememberCameraGate
 import app.scanplay.ui.*
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import app.scanplay.data.ControlStore
@@ -60,15 +59,25 @@ private fun Root(app: App) {
     val games by app.repo.games.collectAsStateWithLifecycle()
     val mode by app.settings.themeMode.collectAsStateWithLifecycle()
     var scanning by remember { mutableStateOf(false) }
-    var revealing by remember { mutableStateOf<GameEntry?>(null) }
     var sharing by remember { mutableStateOf<GameEntry?>(null) }
 
     fun toast(t: String) = Toast.makeText(ctx, t, Toast.LENGTH_SHORT).show()
 
+    // Opens the game screen at once. The QR animation plays there while the game loads.
+    fun openGame(entry: GameEntry) {
+        val intent = Intent(ctx, GameActivity::class.java)
+            .putExtra(GameActivity.EXTRA_ID, entry.id)
+            .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)   // a fast double tap opens only one
+        val fade = ActivityOptions.makeCustomAnimation(
+            ctx, android.R.anim.fade_in, android.R.anim.fade_out
+        )
+        ctx.startActivity(intent, fade.toBundle())
+    }
+
     fun accept(bytes: ByteArray): String? = when (val p = Payload.parse(bytes)) {
         is Parsed.Bad -> p.reason
         is Parsed.Game -> {
-            revealing = app.repo.add(bytes, p.title)
+            openGame(app.repo.add(bytes, p.title))
             scanning = false
             null
         }
@@ -93,7 +102,6 @@ private fun Root(app: App) {
     val scan = rememberCameraGate(onGranted = { scanning = true }, onPickPhoto = pickImage)
 
     BackHandler(scanning) { scanning = false }
-    BackHandler(revealing != null) { revealing = null }
 
     Box(Modifier.fillMaxSize()) {
         HomeScreen(
@@ -101,7 +109,7 @@ private fun Root(app: App) {
             themeMode = mode,
             onScan = scan,
             onGallery = pickImage,
-            onOpen = { revealing = it },
+            onOpen = { openGame(it) },
             onShare = { sharing = it },
             onToggleFavorite = { app.repo.toggleFavorite(it.id) },   // star / un-star a card and save it
             onDelete = { app.repo.delete(it.id); ControlStore.remove(ctx, it.id) },
@@ -113,17 +121,6 @@ private fun Root(app: App) {
             exit = fadeOut(),
         ) {
             ScanScreen(onCode = { accept(it) }, onGallery = pickImage, onClose = { scanning = false })
-        }
-        revealing?.let { entry ->
-            PlayReveal(entry) {
-                val intent = Intent(ctx, GameActivity::class.java)
-                    .putExtra(GameActivity.EXTRA_ID, entry.id)
-                val fade = ActivityOptions.makeCustomAnimation(
-                    ctx, android.R.anim.fade_in, android.R.anim.fade_out
-                )
-                ctx.startActivity(intent, fade.toBundle())
-                scope.launch { delay(500); revealing = null }
-            }
         }
         sharing?.let { ShareSheet(it) { sharing = null } }
     }
