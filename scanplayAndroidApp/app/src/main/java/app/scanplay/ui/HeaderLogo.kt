@@ -6,11 +6,13 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.platform.LocalView
@@ -57,6 +59,11 @@ fun HeaderLogo(modifier: Modifier = Modifier) {
     val scope = rememberCoroutineScope()
     val tapSource = remember { MutableInteractionSource() }
 
+    // Switch to crisp white on saturated backgrounds (like #FF4D4D), keep orange on dark/cream.
+    val coloredBg = MaterialTheme.colorScheme.background.luminance() in 0.05f..0.65f
+    val logoColor = if (coloredBg) Color.White else LogoOrange
+    val starColor = if (coloredBg) Color(0xFFFFD6D6) else StarColor
+
     // 0..1 while the invader is jumping (after a tap).
     val jump = remember { Animatable(0f) }
 
@@ -102,7 +109,7 @@ fun HeaderLogo(modifier: Modifier = Modifier) {
                 }
             }
             // Draw the logo (the PLAY letters hop inside words()).
-            words(LogoOrange)
+            words(logoColor)
 
             // The arcade scene uses the free space to the right of the logo.
             val laneStart = 24f
@@ -111,25 +118,25 @@ fun HeaderLogo(modifier: Modifier = Modifier) {
 
             // Twinkling stars.
             val blink = (t * 6f).toInt() % 2 == 0
-            block(laneStart + laneLength * 0.15f, 1f, 1f, 1f, StarColor.copy(alpha = if (blink) 0.8f else 0.2f))
-            block(laneStart + laneLength * 0.60f, 4f, 1f, 1f, StarColor.copy(alpha = if (blink) 0.2f else 0.8f))
-            block(laneStart + laneLength * 0.95f, 0f, 1f, 1f, StarColor.copy(alpha = if (blink) 0.6f else 0.2f))
+            block(laneStart + laneLength * 0.15f, 1f, 1f, 1f, starColor.copy(alpha = if (blink) 0.8f else 0.2f))
+            block(laneStart + laneLength * 0.60f, 4f, 1f, 1f, starColor.copy(alpha = if (blink) 0.2f else 0.8f))
+            block(laneStart + laneLength * 0.95f, 0f, 1f, 1f, starColor.copy(alpha = if (blink) 0.6f else 0.2f))
 
             // Invader: walks right then left, moving one whole block at a time.
             val walk = if (t < 0.5f) t * 2f else (1f - t) * 2f
             val x = laneStart + floor(walk * laneLength)
             val y = 9f - sin(jump.value * PI.toFloat()) * 7f   // feet line up with "PLAY"
 
-            block(x + 1f, y, 1f, 1f, LogoOrange)        // left antenna
-            block(x + 3f, y, 1f, 1f, LogoOrange)        // right antenna
-            block(x, y + 1f, 5f, 1f, LogoOrange)        // body
+            block(x + 1f, y, 1f, 1f, logoColor)        // left antenna
+            block(x + 3f, y, 1f, 1f, logoColor)        // right antenna
+            block(x, y + 1f, 5f, 1f, logoColor)        // body
             if ((t * 16f).toInt() % 2 == 0) {           // two leg frames
-                block(x, y + 2f, 1f, 1f, LogoOrange)
-                block(x + 2f, y + 2f, 1f, 1f, LogoOrange)
-                block(x + 4f, y + 2f, 1f, 1f, LogoOrange)
+                block(x, y + 2f, 1f, 1f, logoColor)
+                block(x + 2f, y + 2f, 1f, 1f, logoColor)
+                block(x + 4f, y + 2f, 1f, 1f, logoColor)
             } else {
-                block(x + 1f, y + 2f, 1f, 1f, LogoOrange)
-                block(x + 3f, y + 2f, 1f, 1f, LogoOrange)
+                block(x + 1f, y + 2f, 1f, 1f, logoColor)
+                block(x + 3f, y + 2f, 1f, 1f, logoColor)
             }
         }
     }
