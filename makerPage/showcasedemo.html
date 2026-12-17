@@ -1803,7 +1803,7 @@ function generateGameArt(gameIdx) {
 }
 
 /* ============================================================================
-   DYNAMIC QR PACKER (Terser -> Brotli -> QA header -> Byte QR)
+   DYNAMIC QR PACKER (Terser -> Brotli -> SP header -> Byte QR)
    ============================================================================ */
 const ECC_MAX = { L: 2953, M: 2331, Q: 1663, H: 1273 };
 const enc = new TextEncoder();
@@ -1977,7 +1977,7 @@ async function showGame(i) {
     const minBytes = enc.encode(minRes.code);
     const br = brotli.compress(minBytes, { quality: 11 });
     const payload = new Uint8Array(4 + br.length);
-    payload.set([0x51, 0x41, 1, 0]);
+    payload.set([0x53, 0x50, 1, 0]);   // "SP" (ScanPlay), version 1, reserved
     payload.set(br, 4);
 
     stats.textContent = `${rawBytes} B raw → ${minBytes.length} B min → ${payload.length} B QR`;

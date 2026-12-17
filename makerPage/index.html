@@ -891,7 +891,7 @@ async function pack() {
   const br = brotli.compress(bytes, { quality: 11 });
   $('#sBr').textContent = br.length + ' B';
   payload = new Uint8Array(4 + br.length);
-  payload.set([0x51, 0x41, 1, ctlByte()]);          // "QA", version 1, controls
+  payload.set([0x53, 0x50, 1, ctlByte()]);          // "SP" (0x53 0x50 = ScanPlay), version 1, controls
   payload.set(br, 4);
   $('#sAll').innerHTML = `<b>${payload.length} B</b>`;
   $('#hex').value = Array.from(payload, b => b.toString(16).padStart(2, '0')).join(' ');
@@ -1055,7 +1055,7 @@ $('#copyAll').onclick = () => {
     'STRICT OUTPUT & SIZE RULES:',
     '1. Return ONLY the pure JavaScript code that goes inside #game-src (between the START and END lines).',
     '2. Do NOT include HTML, CSS, \x3Cscript> tags, or the frame.html wrapper.',
-    '3. QR Size Budget (measured AFTER Terser minify + Brotli compression + 4-byte "QA" header):',
+    '3. QR Size Budget (measured AFTER Terser minify + Brotli compression + 4-byte "SP" header):',
     `   - Ideal target: <= ${TARGET} B (scans fast & reliably on phones)`,
     `   - Practical max: <= ${WARN_LIMIT} B (avoid huge tables/arrays; keep code tight & compact)`,
     `   - Hard limit (cannot exceed): ${ECC_MAX.L} B at ECC L (M: ${ECC_MAX.M} B, Q: ${ECC_MAX.Q} B, H: ${ECC_MAX.H} B)`,

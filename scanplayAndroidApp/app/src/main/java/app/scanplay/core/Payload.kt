@@ -10,14 +10,18 @@ sealed interface Parsed {
     class Bad(val reason: String) : Parsed
 }
 
-/** Format v1: 'Q' 'A' 1 reserved, then Brotli-compressed UTF-8 JavaScript. No QR size limit. */
+/**
+ * Format v1: 'S' 'P' 1 reserved, then Brotli-compressed UTF-8 JavaScript. No QR size limit.
+ * "SP" means ScanPlay. The web Maker and Showcase must write these same two bytes.
+ */
 object Payload {
     // Crash protection only (stops a "zip bomb"). Not a game size rule.
     private const val MEMORY_GUARD = 8 * 1024 * 1024
     private val titleRx = Regex("""title\s*[:=]\s*(["'`])(.{1,40}?)\1""")
 
     fun parse(d: ByteArray): Parsed {
-        if (d.size < 5 || d[0] != 'Q'.code.toByte() || d[1] != 'A'.code.toByte())
+        // Magic header check: the first two bytes must be "SP" (ScanPlay).
+        if (d.size < 5 || d[0] != 'S'.code.toByte() || d[1] != 'P'.code.toByte())
             return Parsed.Bad("This is not a SCANPLAY code")
         if (d[2].toInt() != 1) return Parsed.Bad("This game needs a newer version of the app")
 

@@ -21,7 +21,7 @@ SCANPLAY is a self-contained micro-game ecosystem where an entire JavaScript gam
 - [How `frame.html` Differs Between Android & Maker](#how-framehtml-differs-between-android--maker)
 - [How SCANPLAY Works](#how-scanplay-works)
 - [Project Structure](#project-structure)
-- [Binary Payload Format (`QA` v1)](#binary-payload-format-qa-v1)
+- [Binary Payload Format (`SP` v1)](#binary-payload-format-sp-v1)
 - [Security & Offline Sandbox](#security--offline-sandbox)
 - [Getting Started](#getting-started)
 - [Building Games](#building-games)
@@ -45,11 +45,11 @@ Although both files share the same virtual gamepad, layout engine, and `pad`/`S`
 ## How SCANPLAY Works
 
 1. **Write** a tiny arcade game in JavaScript using [Maker](makerPage/index.html) (powered by `crisp-game-lib` or `LittleJS`, with zero boilerplate).
-2. **Pack** it in the browser: **Terser** minifies the code → **Brotli** (quality 11) compresses it → a 4-byte `"QA"` header is prepended.
+2. **Pack** it in the browser: **Terser** minifies the code → **Brotli** (quality 11) compresses it → a 4-byte `"SP"` header is prepended.
 3. **Encode** the raw bytes directly into a QR code in **Byte mode** (plus optional dot-art or watermark background verified with `jsQR`).
 4. **Scan & Play** in the **SCANPLAY Android App**:
    - **CameraX + `zxing-cpp`** reads raw QR bytes from the camera or gallery photos.
-   - **`Payload.kt`** validates the `"QA"` header and decompresses Brotli offline (`org.brotli:dec`).
+   - **`Payload.kt`** validates the `"SP"` header and decompresses Brotli offline (`org.brotli:dec`).
    - **`GameRepository.kt`** saves each scanned card locally as `games/<hash>-<timestamp>.qr` with favorites support.
    - **`GameActivity.kt`** opens a pre-warmed `WebView` (`WebViewPool.kt`), injects the game into `assets/frame.html` with a per-load CSP nonce, and plays completely offline.
    - **`ShareSheet.kt`** lets you re-export any saved card as a custom styled QR PNG (with Dots/Watermark photo backgrounds and self-scan verification).
@@ -79,7 +79,7 @@ scanplay/
         └── java/app/scanplay/
             ├── App.kt              # Initializes GameRepository, Settings, and preloads frame.html
             ├── MainActivity.kt     # Compose root, gallery picker, ScanScreen, PlayReveal & ShareSheet
-            ├── core/Payload.kt     # "QA" v1 header check + Brotli decompression + title extraction
+            ├── core/Payload.kt     # "SP" v1 header check + Brotli decompression + title extraction
             ├── data/               # GameRepository, ControlStore (SharedPreferences), Settings
             ├── game/               # GameActivity, GamePage (CSP + nonce builder), WebViewPool
             ├── qr/                 # QrMatrix (ZXing), QrArt (Dots/Watermark renderer), ShareHelper
@@ -89,13 +89,13 @@ scanplay/
 
 ---
 
-## Binary Payload Format (`QA` v1)
+## Binary Payload Format (`SP` v1)
 
 Every SCANPLAY QR code stores raw binary bytes in **QR Byte Mode**:
 
 | Offset | Size | Value | Meaning |
 | :--- | :--- | :--- | :--- |
-| `0..1` | 2 bytes | `0x51 0x41` (`"QA"`) | Magic header identifying a SCANPLAY code |
+| `0..1` | 2 bytes | `0x53 0x50` (`"SP"`) | Magic header identifying a SCANPLAY code |
 | `2` | 1 byte | `1` | Format version `1` |
 | `3` | 1 byte | `0` | Reserved |
 | `4..N` | variable | Brotli stream | Brotli-compressed UTF-8 JavaScript source |

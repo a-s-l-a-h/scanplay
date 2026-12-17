@@ -167,7 +167,7 @@ Because scanned games run inside a strict offline sandbox (`Content-Security-Pol
 
 ## QR Size Budget & Scanning Tips
 
-After Terser + Brotli + the 4-byte `"QA"` header:
+After Terser + Brotli + the 4-byte `"SP"` header:
 
 | Payload Size | Status | Notes |
 | :--- | :--- | :--- |
