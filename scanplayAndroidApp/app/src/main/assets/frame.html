@@ -59,7 +59,7 @@
 
         /* A repositioned stick only catches touches on what you can see */
         #joy.moved,#dpad.moved{pointer-events:none;z-index:4}
-        #joy.moved #base,#dpad.moved #cross{pointer-events:auto}
+        #joy.moved #base,#dpad.moved #cross i{pointer-events:auto}
 
         body.nojoy #joy,body.nodpad #dpad,body.nobtn .btns,body.nodeck #deck,body.noplane #plane{display:none}
 
@@ -317,7 +317,7 @@
     });
 
     /* ---------- joystick and d-pad ---------- */
-    var jId=null,jOrg=null,dId=null,dOrg=null;
+    var jId=null,jOrg=null,dPtrs=new Map();
     function steerJ(x,y){
       var m=Math.hypot(x,y),dz=.15;
       if(m<=dz){jStick.x=0;jStick.y=0}
@@ -325,20 +325,25 @@
       var d=Math.max(1,m);
       knob.style.transform='translate('+(x/d*40)+'px,'+(y/d*40)+'px)';
     }
-    function steerD(x,y){
-      dStick.x=Math.abs(x)>.28?Math.sign(x):0;
-      dStick.y=Math.abs(y)>.28?Math.sign(y):0;
-      [dStick.y<0,dStick.x<0,dStick.x>0,dStick.y>0].forEach(function(v,i){arrows[i].classList.toggle('on',v)});
+    function syncD(){
+      var on=[0,0,0,0];
+      dPtrs.forEach(function(i){if(i>=0)on[i]=1});
+      dStick.x=on[2]-on[1];
+      dStick.y=on[3]-on[0];
+      for(var i=0;i<4;i++)arrows[i].classList.toggle('on',!!on[i]);
     }
     function joyAt(e){
       if(!jOrg){var r=base.getBoundingClientRect();jOrg={x:r.left+r.width/2,y:r.top+r.height/2,r:Math.max(16,r.width*.34)}}
       steerJ((e.clientX-jOrg.x)/jOrg.r,(e.clientY-jOrg.y)/jOrg.r);
     }
-    function dpadAt(e){
-      if(!dOrg){var r=cross.getBoundingClientRect();dOrg={x:r.left+r.width/2,y:r.top+r.height/2,r:Math.max(16,r.width*.32)}}
-      steerD((e.clientX-dOrg.x)/dOrg.r,(e.clientY-dOrg.y)/dOrg.r);
+    function dpadHit(e){
+      for(var i=0;i<4;i++){
+        var r=arrows[i].getBoundingClientRect();
+        if(e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top&&e.clientY<=r.bottom)return i;
+      }
+      return -1;
     }
-    function release(){jId=null;jOrg=null;dId=null;dOrg=null;joy.classList.remove('on');steerJ(0,0);steerD(0,0)}
+    function release(){jId=null;jOrg=null;dPtrs.clear();joy.classList.remove('on');steerJ(0,0);syncD()}
     joy.onpointerdown=function(e){
       if(jId!==null)return;
       jId=e.pointerId;jOrg=null;joy.classList.add('on');joy.setPointerCapture(jId);joyAt(e);wake();
@@ -348,12 +353,16 @@
       if(e.pointerId===jId){jId=null;jOrg=null;joy.classList.remove('on');steerJ(0,0)}
     };
     dpad.onpointerdown=function(e){
-      if(dId!==null)return;
-      dId=e.pointerId;dOrg=null;dpad.setPointerCapture(dId);dpadAt(e);wake();
+      var idx=dpadHit(e);
+      if(idx<0)return;
+      dPtrs.set(e.pointerId,idx);dpad.setPointerCapture(e.pointerId);syncD();wake();
     };
-    dpad.onpointermove=function(e){if(e.pointerId===dId)dpadAt(e)};
+    dpad.onpointermove=function(e){
+      if(!dPtrs.has(e.pointerId))return;
+      dPtrs.set(e.pointerId,dpadHit(e));syncD();
+    };
     dpad.onpointerup=dpad.onpointercancel=dpad.onlostpointercapture=function(e){
-      if(e.pointerId===dId){dId=null;dOrg=null;steerD(0,0)}
+      if(dPtrs.delete(e.pointerId))syncD();
     };
 
     /* ---------- A and B ---------- */
