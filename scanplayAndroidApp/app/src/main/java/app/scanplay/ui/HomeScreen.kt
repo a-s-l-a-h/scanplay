@@ -154,6 +154,18 @@ fun HomeScreen(
                 gameSection("Latest", titled, listOfNotNull(latest), 0, card)
                 gameSection("Favorites", titled, favorites, 1, card)
                 gameSection("Others", titled, others, 1 + favorites.size, card)
+
+                // Friendly hint while the player only has a single game (e.g. the built-in one).
+                if (games.size == 1) item(key = "hint-next-game") {
+                    Text(
+                        "Scan a SCANPLAY code for the next game.",
+                        Modifier.fillMaxWidth().padding(top = 8.dp),
+                        textAlign = TextAlign.Center,
+                        style = MaterialTheme.typography.bodyMedium,
+                        // Drawn on the screen background, so it needs the stronger colour.
+                        color = MaterialTheme.colorScheme.onBackground,
+                    )
+                }
             }
         }
 

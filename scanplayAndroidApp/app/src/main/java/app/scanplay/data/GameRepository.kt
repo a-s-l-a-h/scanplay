@@ -15,6 +15,7 @@ class GameEntry(
     val addedAt: Long,
     val payload: ByteArray,
     val favorite: Boolean = false,   // true = the player starred this card
+    val origin: String = "scan",     // "scan" = scanned by the player, "defaultgames___v1" = built-in starter game
 )
 
 /** The scanned bytes are saved as games/<id>.qr. A small index keeps titles and order. */
@@ -27,10 +28,10 @@ class GameRepository(root: File) {
     fun get(id: String) = _games.value.firstOrNull { it.id == id }
 
     @Synchronized
-    fun add(payload: ByteArray, title: String): GameEntry {
+    fun add(payload: ByteArray, title: String, origin: String = "scan"): GameEntry {
         // Content hash + time, so every scan gets its own card, even for the same code.
         val now = System.currentTimeMillis()
-        val entry = GameEntry("${Payload.idOf(payload)}-$now", title, now, payload)
+        val entry = GameEntry("${Payload.idOf(payload)}-$now", title, now, payload, false, origin)
         File(dir, "${entry.id}.qr").writeBytes(payload)
         _games.value = listOf(entry) + _games.value
         save()
@@ -44,7 +45,7 @@ class GameRepository(root: File) {
         // so StateFlow and Compose notice the change and redraw the list.
         _games.value = _games.value.map {
             if (it.id != id) it
-            else GameEntry(it.id, it.title, it.addedAt, it.payload, !it.favorite)
+            else GameEntry(it.id, it.title, it.addedAt, it.payload, !it.favorite, it.origin)
         }
         save()
     }
@@ -61,7 +62,7 @@ class GameRepository(root: File) {
         _games.value.forEach {
             arr.put(
                 JSONObject().put("id", it.id).put("title", it.title).put("t", it.addedAt)
-                    .put("fav", it.favorite)
+                    .put("fav", it.favorite).put("origin", it.origin)
             )
         }
         val stream = index.startWrite()
@@ -83,6 +84,7 @@ class GameRepository(root: File) {
                 o.getString("id"), o.getString("title"), o.getLong("t"), file.readBytes(),
                 // optBoolean gives false for games saved before this update (no "fav" key).
                 o.optBoolean("fav", false),
+                o.optString("origin", "scan"),   // cards saved before this update count as scanned
             )
         }
     }.getOrDefault(emptyList())
